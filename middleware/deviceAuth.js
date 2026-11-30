@@ -57,10 +57,7 @@ function readBearer(req) {
 }
 
 function clientIp(req) {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string' && forwarded.length > 0) {
-        return forwarded.split(',')[0].trim().slice(0, 45);
-    }
+    // req.ip follows 'trust proxy'; the first X-Forwarded-For entry is whatever the client sent.
     return String(req.ip || '').slice(0, 45);
 }
 

@@ -337,11 +337,11 @@ export default function ProjectEditor({ type: fixedType }) {
 
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Banner Image">
-                      <input type="file" accept="image/*" onChange={e => setBannerFile(e.target.files?.[0] || null)} className={fileClass} />
+                      <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={e => setBannerFile(e.target.files?.[0] || null)} className={fileClass} />
                     </Field>
                     {!isEdit && (
                       <Field label={`${typeLabel} File`}>
-                        <input type="file" onChange={e => setProjectFile(e.target.files?.[0] || null)} className={fileClass} required />
+                        <input type="file" accept=".zip,.luxextension,.json" onChange={e => setProjectFile(e.target.files?.[0] || null)} className={fileClass} required />
                       </Field>
                     )}
                   </div>
@@ -376,7 +376,7 @@ export default function ProjectEditor({ type: fixedType }) {
                         <input value={versionForm.version} onChange={e => setVersionForm(v => ({ ...v, version: e.target.value }))} className={inputClass} placeholder="1.2.0" required />
                       </Field>
                       <Field label="Build file">
-                        <input type="file" onChange={e => setVersionFile(e.target.files?.[0] || null)} className={fileClass} required />
+                        <input type="file" accept=".zip,.luxextension,.json" onChange={e => setVersionFile(e.target.files?.[0] || null)} className={fileClass} required />
                       </Field>
                     </div>
                     <Field label="Changelog">

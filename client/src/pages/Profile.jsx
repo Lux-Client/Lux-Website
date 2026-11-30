@@ -159,7 +159,7 @@ export default function Profile() {
                   />
                   <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-[#0f0f0f] text-white/50 transition-colors hover:bg-white/10 hover:text-white">
                     <Camera className="h-3.5 w-3.5" />
-                    <input type="file" accept="image/*" className="hidden" onChange={e => handleAvatarChange(e.target.files?.[0] || null)} />
+                    <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={e => handleAvatarChange(e.target.files?.[0] || null)} />
                   </label>
                 </div>
                 <div>

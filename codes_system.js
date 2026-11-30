@@ -293,6 +293,45 @@ function isCodeAdmin(req) {
     return Boolean(req.cloudUser && req.cloudUser.role === 'admin');
 }
 
+// ---- Who owns an anonymous code ----
+// A Minecraft UUID is public (anyone can look it up by name), and so is the
+// X-Forwarded-For header a client sends, so neither proves anything. Ownership of a
+// code without a Lux account is shown with one of:
+//   - the owner token handed out once when the code was created, or
+//   - a Lux player token (X-Lux-Player-Token) from /api/lux/auth, which Mojang confirmed.
+const crypto = require('crypto');
+const sha256Hex = (value) => crypto.createHash('sha256').update(String(value)).digest('hex');
+const normUuid = (value) => String(value || '').replace(/-/g, '').toLowerCase();
+
+function newOwnerToken() {
+    return crypto.randomBytes(24).toString('hex');
+}
+
+function ownerTokenMatches(data, token) {
+    if (!data || typeof data.owner_token_hash !== 'string' || typeof token !== 'string' || !/^[0-9a-f]{48}$/.test(token)) return false;
+    const a = Buffer.from(sha256Hex(token), 'hex');
+    const b = Buffer.from(data.owner_token_hash, 'hex');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+// The Minecraft UUID behind a Lux player token, or null.
+async function verifiedPlayerUuid(req, pool) {
+    const token = String(req.get('x-lux-player-token') || '').trim();
+    if (!pool || !/^[0-9a-f]{64}$/.test(token)) return null;
+    try {
+        const [rows] = await pool.query('SELECT uuid FROM lux_tokens WHERE token_hash = ? AND expires > ?', [sha256Hex(token), Date.now()]);
+        return rows[0] ? normUuid(rows[0].uuid) : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+// What anyone holding the code may see: no owner IP, UUID, account id or token hash.
+function publicCodeData(data) {
+    const { owner_ip, owner_uuid, owner_user_id, owner_token_hash, ...rest } = data || {};
+    return rest;
+}
+
 function requireCodeAdmin(req, res, next) {
     if (!req.cloudUser) {
         return res.status(401).json({ success: false, error: 'Sign in with your Lux account first.' });
@@ -391,7 +430,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
 
     async function handleSave(req, res) {
         try {
-            const { name, mods, resourcePacks, shaders, instanceVersion, instanceLoader, keybinds, ownerUuid, icon } = req.body;
+            const { name, mods, resourcePacks, shaders, instanceVersion, instanceLoader, keybinds, icon } = req.body;
             await ensureCodeSchema();
             const uploadCheck = await codeFiles.validateUploads(req.cloudUser ? req.cloudUser.id : null, req.body.uploads);
             if (uploadCheck.error) {
@@ -405,11 +444,11 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
             if (expiry && expiry.error) {
                 return res.status(400).json({ success: false, error: expiry.error });
             }
-            let ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-            if (ip) {
-                // x-forwarded-for can contain multiple comma-separated IPs. We only want the first one (the original client).
-                ip = ip.split(',')[0].trim();
-            }
+            // req.ip honours 'trust proxy'; the raw X-Forwarded-For header is whatever the client wrote.
+            const ip = req.ip || req.socket.remoteAddress;
+            // A claimed Minecraft UUID only counts when Mojang confirmed it (Lux player token).
+            const playerUuid = await verifiedPlayerUuid(req, pool);
+            const ownerUuid = playerUuid && normUuid(req.body.ownerUuid) === playerUuid ? playerUuid : null;
 
             // Mit Konto oder Minecraft-UUID zaehlt die Person, sonst die IP (Gaeste).
             const cooldownKeys = [
@@ -449,6 +488,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
             }
 
             const code = generateCode();
+            const ownerToken = newOwnerToken();
             const expiryDays = ownerUuid ? 7 : 5;
             const safeIcon = await sanitizeIcon(icon);
 
@@ -473,7 +513,8 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
                 uses: 0,
                 owner_uuid: ownerUuid || null,
                 owner_user_id: req.cloudUser ? req.cloudUser.id : null,
-                owner_ip: ip
+                owner_ip: ip,
+                owner_token_hash: sha256Hex(ownerToken)
             };
 
             writeCodeFile(code, data);
@@ -501,10 +542,10 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
                 scan = { status: state.status, pending: state.pending.length + state.failed.length };
             }
             console.log(`[CodesSystem] Saved modpack ${code} (${name}) for ${ownerUuid || ip}${wantsLive ? ' [live]' : ''}`);
-            res.json({ success: true, code, ...liveInfo(data), expires: data.expires, uploads: uploadCheck.files.length, scan });
+            res.json({ success: true, code, ownerToken, ...liveInfo(data), expires: data.expires, uploads: uploadCheck.files.length, scan });
         } catch (error) {
             console.error('[CodesSystem] Save error:', error);
-            res.status(500).json({ success: false, error: error.message });
+            res.status(500).json({ success: false, error: 'Failed to save code' });
         }
     }
 
@@ -773,85 +814,64 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
         }
     });
 
+    // Codes of a Minecraft player, for launchers without a Lux account. Needs the Lux
+    // player token: a UUID alone is public, and listing by IP leaked codes to anyone
+    // behind the same address (or anyone who set X-Forwarded-For).
     app.get('/api/modpack/my-codes', async (req, res) => {
         try {
-            const { uuid } = req.query;
-            let ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-            if (ip) {
-                ip = ip.split(',')[0].trim();
+            const playerUuid = await verifiedPlayerUuid(req, pool);
+            if (!playerUuid) {
+                return res.status(401).json({ success: false, error: 'Sign in with Minecraft again to see your codes.' });
             }
-
-            console.log(`[CodesSystem-Debug] ðŸ” my-codes called. Query UUID: '${uuid}', Extracted IP: '${ip}'`);
-
-            let rows = [];
-            if (uuid && uuid !== 'undefined' && uuid !== 'null') {
-                console.log(`[CodesSystem-Debug] ðŸ” Searching database via UUID: ${uuid}`);
-                [rows] = await pool.query('SELECT code FROM modpack_codes WHERE owner_uuid = ?', [uuid]);
-            } else {
-                console.log(`[CodesSystem-Debug] ðŸ” Searching database via IP: ${ip}`);
-                [rows] = await pool.query('SELECT code FROM modpack_codes WHERE owner_ip = ?', [ip]);
-            }
-
-            console.log(`[CodesSystem-Debug] ðŸ” Database returned ${rows.length} rows:`, rows);
+            // Older launchers may have stored the UUID with dashes.
+            const dashed = playerUuid.length === 32
+                ? `${playerUuid.slice(0, 8)}-${playerUuid.slice(8, 12)}-${playerUuid.slice(12, 16)}-${playerUuid.slice(16, 20)}-${playerUuid.slice(20)}`
+                : playerUuid;
+            const [rows] = await pool.query(
+                'SELECT code FROM modpack_codes WHERE owner_uuid = ? OR owner_uuid = ? OR LOWER(owner_uuid) = ?',
+                [playerUuid, dashed, dashed]
+            );
 
             const codes = [];
-
             for (const row of rows) {
-                const filePath = path.join(CODES_DIR, `${row.code}.json`);
-                const exists = fs.existsSync(filePath);
-                console.log(`[CodesSystem-Debug] ðŸ” Checking file for code ${row.code} at ${filePath}. Exists on disk? ${exists}`);
-
-                if (exists) {
-                    try {
-                        const content = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-                        codes.push({
-                            code: content.code,
-                            name: content.name,
-                            created: content.created,
-                            expires: content.expires,
-                            uses: content.uses || 0,
-                            hasIcon: !!content.icon,
-                            ...liveInfo(content)
-                        });
-                    } catch (e) {
-                        console.error(`[CodesSystem-Debug] âŒ JSON Parse Error for code ${row.code}:`, e.message);
-                    }
-                }
+                let content = null;
+                try { content = readCodeFile(row.code); } catch (e) { content = null; }
+                if (!content) continue;
+                codes.push({
+                    code: content.code,
+                    name: content.name,
+                    created: content.created,
+                    expires: content.expires,
+                    uses: content.uses || 0,
+                    hasIcon: !!content.icon,
+                    ...liveInfo(content)
+                });
             }
-
-            console.log(`[CodesSystem-Debug] âœ… Returning ${codes.length} valid codes to frontend.`);
             res.json({ success: true, codes });
         } catch (error) {
             console.error('[CodesSystem] List user codes error:', error);
-            res.status(500).json({ success: false, error: error.message });
+            res.status(500).json({ success: false, error: 'Failed to list codes' });
         }
     });
 
-    app.delete('/api/modpack/delete/:code', async (req, res) => {
+    // Delete without a Lux account: owner token from creation, or a Mojang-confirmed
+    // player token for the code's UUID. Admins (website session) may delete anything.
+    app.delete('/api/modpack/delete/:code', optionalCodeUser, async (req, res) => {
         try {
             const { code } = req.params;
-            if (!isValidCode(code)) {
-                return res.status(404).json({ success: false, error: 'Code not found' });
-            }
-            const { uuid } = req.query;
-
-            const filePath = path.join(CODES_DIR, `${code}.json`);
-            if (!fs.existsSync(filePath)) {
+            const data = readCodeFile(code);
+            if (!data) {
                 return res.status(404).json({ success: false, error: 'Code not found' });
             }
 
-            const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-            let ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
-            if (ip) {
-                ip = ip.split(',')[0].trim();
-            }
-
-            // Deletion for account owners OR IP owners (website)
-            const isOwner = (data.owner_uuid && data.owner_uuid === uuid) || (data.owner_ip && data.owner_ip === ip);
-            const isAdmin = req.isAuthenticated() && req.user.role === 'admin';
+            const playerUuid = await verifiedPlayerUuid(req, pool);
+            const isOwner = ownerTokenMatches(data, String(req.get('x-code-owner-token') || '').trim())
+                || Boolean(playerUuid && data.owner_uuid && normUuid(data.owner_uuid) === playerUuid)
+                || Boolean(req.cloudUser && data.owner_user_id && Number(data.owner_user_id) === Number(req.cloudUser.id));
+            const isAdmin = (req.isAuthenticated() && req.user.role === 'admin') || isCodeAdmin(req);
 
             if (isOwner || isAdmin) {
-                fs.unlinkSync(filePath);
+                fs.unlinkSync(codeFilePath(code));
                 if (pool) {
                     await pool.query('DELETE FROM modpack_codes WHERE code = ?', [code]);
                     await codeFiles.releaseCode(code, pool);
@@ -863,7 +883,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
             res.status(403).json({ success: false, error: 'Forbidden: You do not own this code' });
         } catch (error) {
             console.error('[CodesSystem] Delete error:', error);
-            res.status(500).json({ success: false, error: error.message });
+            res.status(500).json({ success: false, error: 'Failed to delete code' });
         }
     });
 
@@ -942,12 +962,12 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
                 data.uses = (data.uses || 0) + 1;
                 writeCodeFile(code, data);
 
-                res.json({ success: true, data: { ...data, ...liveInfo(data) } });
+                res.json({ success: true, data: { ...publicCodeData(data), ...liveInfo(data) } });
             } else {
                 res.status(404).json({ success: false, error: 'Code not found' });
             }
         } catch (error) {
-            res.status(500).json({ success: false, error: error.message });
+            res.status(500).json({ success: false, error: 'Failed to load code' });
         }
     }
     app.get('/api/codes/:code', handleGetCode);

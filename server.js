@@ -138,6 +138,11 @@ const adminAuth = createAdminAuth(ADMIN_PASSWORD);
 const NEWS_FILE = path.join(DATA_DIR, 'news.json');
 const ANALYTICS_FILE = path.join(DATA_DIR, 'analytics.json');
 const downloadCooldowns = new Map();
+// Entries only matter for 10 minutes; without pruning the map grows with every IP forever.
+setInterval(() => {
+    const cutoff = Date.now() - 10 * 60 * 1000;
+    for (const [key, at] of downloadCooldowns) if (at < cutoff) downloadCooldowns.delete(key);
+}, 5 * 60 * 1000).unref();
 
 // Fixed marketplace taxonomies — single source of truth shared by upload/update validation,
 // the extensions list filter, and GET /api/meta/filters (which the frontend dropdowns read).
@@ -145,6 +150,20 @@ const EXTENSION_CATEGORIES = ['utility', 'cosmetic', 'performance', 'ui', 'integ
 const EXTENSION_VISIBILITIES = ['public', 'unlisted'];
 const MC_VERSIONS = ['1.21.4', '1.21.1', '1.20.6', '1.20.4', '1.20.1', '1.19.4', '1.19.2', '1.18.2', '1.17.1', '1.16.5'];
 
+app.disable('x-powered-by');
+// Baseline browser protections for every response: no MIME sniffing, no framing by other
+// sites (clickjacking on the device approval and admin pages), no full URLs in Referer.
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; base-uri 'self'; object-src 'none'");
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (process.env.NODE_ENV === 'production') {
+        res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+    }
+    next();
+});
 app.use(cors());
 // 8mb covers a modpack export's mod list plus an embedded icon (base64-inflated, pre-validation);
 // the icon itself is re-encoded and capped far smaller server-side before being persisted.
@@ -551,18 +570,8 @@ function emitLiveStats() {
     });
 }
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        const uploadDir = UPLOAD_DIR;
-        if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
-        cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
-    }
-});
-const upload = multer({ storage: storage });
+// Type-checked, size-capped uploads (see middleware/siteUpload.js).
+const upload = require('./middleware/siteUpload')(UPLOAD_DIR);
 
 // `returnTo` is attacker-controlled (it's a query param anyone can set on a link) and must
 // never be allowed to point off-site — otherwise the real Google OAuth flow (or a bare
@@ -601,7 +610,9 @@ app.get('/auth/google/callback', (req, res, next) => {
         if (err) {
             console.error('[Google OAuth] Callback Error Handler:', err);
             monitoring.noteError(res, err);
-            return res.status(500).send(`Authentication failed: ${err.message}`);
+            // err.message can come straight from the callback URL (error_description), so it
+            // must never be echoed into an HTML response.
+            return res.redirect('/login?error=google');
         }
         if (!user) {
             console.warn('[Google OAuth] No user returned:', info);
@@ -618,7 +629,7 @@ app.get('/auth/google/callback', (req, res, next) => {
             if (loginErr) {
                 console.error('[Google OAuth] Login Error:', loginErr);
                 monitoring.noteError(res, loginErr);
-                return res.status(500).send(`Login failed: ${loginErr.message}`);
+                return res.redirect('/login?error=server');
             }
             delete req.session.returnTo;
             console.log(`[Google OAuth] Login successful for: ${user.username}, redirecting to: ${returnTo}`);
@@ -1047,8 +1058,14 @@ app.post('/api/reports', ensureAuthenticated, async (req, res) => {
 
 app.get('/api/extensions/:id/versions', ensureAuthenticated, async (req, res) => {
     try {
+        // Pending and rejected uploads (and their file names) are only for the owner and admins.
+        const [ext] = await pool.query('SELECT user_id FROM extensions WHERE id = ?', [req.params.id]);
+        if (ext.length === 0) return res.status(404).json({ error: 'Extension not found' });
+        const canSeeAll = ext[0].user_id === req.user.id || req.user.role === 'admin';
         const [rows] = await pool.query(
-            'SELECT * FROM extension_versions WHERE extension_id = ? ORDER BY created_at DESC',
+            canSeeAll
+                ? 'SELECT * FROM extension_versions WHERE extension_id = ? ORDER BY created_at DESC'
+                : 'SELECT * FROM extension_versions WHERE extension_id = ? AND status = "approved" ORDER BY created_at DESC',
             [req.params.id]
         );
         res.json(rows);
@@ -1123,7 +1140,7 @@ app.get('/api/user/extensions', ensureAuthenticated, async (req, res) => {
 
 app.post('/api/extensions/:id/download', async (req, res) => {
     const { id } = req.params;
-    const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+    const ip = req.ip || req.socket.remoteAddress;
     const cooldownKey = `${ip}-${id}`;
     const now = Date.now();
 
@@ -1158,8 +1175,10 @@ app.post('/api/extensions/:id/download', async (req, res) => {
         const type = ext[0].type || 'mod';
         const name = ext[0].name || 'unknown';
 
-        if (!stats.downloads[type]) stats.downloads[type] = {};
-        stats.downloads[type][name] = (stats.downloads[type][name] || 0) + 1;
+        if (!isUnsafeStatsKey(type) && !isUnsafeStatsKey(name)) {
+            if (!Object.prototype.hasOwnProperty.call(stats.downloads, type)) stats.downloads[type] = Object.create(null);
+            stats.downloads[type][name] = (stats.downloads[type][name] || 0) + 1;
+        }
 
         saveAnalytics();
 
@@ -1207,18 +1226,40 @@ app.post('/api/notifications/read-all', ensureAuthenticated, async (req, res) =>
 });
 
 app.post('/api/user/update', ensureAuthenticated, upload.single('avatarFile'), async (req, res) => {
-    const { username, bio, avatar, is_private } = req.body;
-    let finalAvatar = avatar;
+    const { bio, avatar, is_private } = req.body;
+    const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
     const isPrivateBool = is_private === 'true';
 
+    // A new name follows the sign-up rules; an older Google name may stay as it is.
+    const keepsName = username === req.user.username;
+    if (!keepsName && !/^[\p{L}\p{N} _.#-]{3,32}$/u.test(username)) {
+        upload.removeAll(req);
+        return res.status(400).json({ error: 'Usernames are 3-32 letters, numbers, spaces, _ . # or -.' });
+    }
+    if (bio !== undefined && (typeof bio !== 'string' || bio.length > 500)) {
+        upload.removeAll(req);
+        return res.status(400).json({ error: 'The bio can be at most 500 characters.' });
+    }
+
+    // Only an uploaded picture, an earlier upload of ours or a plain https link (Google photos).
+    let finalAvatar = req.user.avatar || null;
     if (req.file) {
         finalAvatar = req.file.filename;
+    } else if (typeof avatar === 'string' && avatar !== (req.user.avatar || '')) {
+        const value = avatar.trim();
+        if (!value) {
+            finalAvatar = null;
+        } else if (/^https:\/\/[^\s"'<>]{1,990}$/i.test(value) || /^(\/?uploads\/)?[0-9]+-[0-9a-z-]+\.(png|jpe?g|webp|gif)$/i.test(value)) {
+            finalAvatar = value;
+        } else {
+            return res.status(400).json({ error: 'Invalid avatar.' });
+        }
     }
 
     try {
         // Check if username is already taken by someone else
-        if (username) {
-            const [existing] = await pool.query('SELECT id FROM users WHERE username = ? AND id != ?', [username, req.user.id]);
+        if (!keepsName) {
+            const [existing] = await pool.query('SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id != ?', [username, req.user.id]);
             if (existing.length > 0) {
                 return res.status(409).json({ error: 'Username already taken' });
             }
@@ -1226,7 +1267,7 @@ app.post('/api/user/update', ensureAuthenticated, upload.single('avatarFile'), a
 
         await pool.query(
             'UPDATE users SET username = ?, bio = ?, avatar = ?, is_private = ? WHERE id = ?',
-            [username, bio, finalAvatar, isPrivateBool, req.user.id]
+            [username, typeof bio === 'string' ? bio : (req.user.bio || null), finalAvatar, isPrivateBool, req.user.id]
         );
         res.json({ success: true });
     } catch (err) {
@@ -1673,28 +1714,21 @@ app.post('/api/admin/extensions/:id/:action', ensureAdmin, async (req, res) => {
     }
 });
 
-app.post('/api/upload', adminAuth.adminAuthLimiter, (req, res) => {
-    upload.single('image')(req, res, (err) => {
-        if (err) return res.status(500).json({ success: false, error: err.message });
+app.post('/api/upload', adminAuth.adminAuthLimiter, upload.single('image'), (req, res) => {
+    // Checked after the upload so a multipart body is parsed, but the file is
+    // removed again right away when the caller turns out not to be an admin.
+    if (!adminAuth.isSessionAdmin(req) && !adminAuth.isUnlocked(req) && !adminAuth.submitsPassword(req)) {
+        upload.removeAll(req);
+        return res.status(401).json({ success: false, error: 'Unauthorized' });
+    }
 
-        // Checked after multer so a multipart body is parsed, but the file is
-        // removed again below when the caller turns out not to be an admin.
-        if (!adminAuth.isSessionAdmin(req) && !adminAuth.isUnlocked(req) && !adminAuth.submitsPassword(req)) {
-            if (req.file) {
-                const fs = require('fs');
-                try { fs.unlinkSync(req.file.path); } catch (e) { }
-            }
-            return res.status(401).json({ success: false, error: 'Unauthorized' });
-        }
+    if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
 
-        if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
+    const protocol = req.protocol;
+    const host = req.get('host');
+    const fullUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
 
-        const protocol = req.protocol;
-        const host = req.get('host');
-        const fullUrl = `${protocol}://${host}/uploads/${req.file.filename}`;
-
-        res.json({ success: true, url: fullUrl });
-    });
+    res.json({ success: true, url: fullUrl });
 });
 
 app.get('/news.json', (req, res) => {
@@ -1841,9 +1875,12 @@ app.use((err, req, res, next) => {
 
 // --- STATIC SERVING ---
 
+// Only a real "website" folder is served. The old fallback to __dirname published the whole
+// app folder: server source, node_modules and, with DATA_DIR=/app/data, the log file, every
+// modpack code (with the creator's IP) and the cloud blob store.
 const websitePath = fs.existsSync(path.join(__dirname, 'website'))
     ? path.join(__dirname, 'website')
-    : __dirname;
+    : null;
 
 const adminPublicPath = fs.existsSync(path.join(__dirname, 'public'))
     ? path.join(__dirname, 'public')
@@ -1852,7 +1889,7 @@ const adminPublicPath = fs.existsSync(path.join(__dirname, 'public'))
 const uploadPath = UPLOAD_DIR;
 const legacyUploadPath = path.resolve(__dirname, 'public/uploads');
 
-console.log(`[Static] Serving website from: ${path.resolve(websitePath)}`);
+console.log(`[Static] Serving website from: ${websitePath ? path.resolve(websitePath) : '(none)'}`);
 console.log(`[Static] Serving admin from: ${path.resolve(adminPublicPath)}`);
 console.log(`[Static] Serving uploads from: ${uploadPath}`);
 if (legacyUploadPath !== uploadPath) {
@@ -1860,6 +1897,7 @@ if (legacyUploadPath !== uploadPath) {
 }
 
 const staticOptions = {
+    dotfiles: 'deny',
     setHeaders: (res, filePath) => {
         if (filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'no-cache, must-revalidate');
@@ -1870,28 +1908,31 @@ const staticOptions = {
     }
 };
 
-app.use('/uploads', express.static(uploadPath, {
+// Files people uploaded. Nothing in here may ever run as part of this site: every response
+// carries a sandbox CSP and nosniff, and anything that is not a plain picture downloads
+// instead of opening. That also defuses files uploaded before the type check existed.
+const UPLOAD_IMAGE_TYPES = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+const uploadStaticOptions = {
     maxAge: '1d',
-    ...staticOptions,
+    dotfiles: 'deny',
     setHeaders: (res, filePath) => {
-        staticOptions.setHeaders(res, filePath);
-        if (filePath.endsWith('.png') || filePath.endsWith('.jpg') || filePath.endsWith('.jpeg')) {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+        const ext = path.extname(filePath).toLowerCase();
+        if (UPLOAD_IMAGE_TYPES.has(ext)) {
             res.setHeader('Cache-Control', 'public, max-age=86400');
+        } else {
+            res.setHeader('Content-Type', 'application/octet-stream');
+            res.setHeader('Content-Disposition', `attachment; filename="${path.basename(filePath).replace(/["\\]/g, '_')}"`);
         }
     }
-}));
+};
+
+app.use('/uploads', express.static(uploadPath, uploadStaticOptions));
 
 if (legacyUploadPath !== uploadPath) {
-    app.use('/uploads', express.static(legacyUploadPath, {
-        maxAge: '1d',
-        ...staticOptions,
-        setHeaders: (res, filePath) => {
-            staticOptions.setHeaders(res, filePath);
-            if (filePath.endsWith('.png') || filePath.endsWith('.jpg') || filePath.endsWith('.jpeg')) {
-                res.setHeader('Cache-Control', 'public, max-age=86400');
-            }
-        }
-    }));
+    app.use('/uploads', express.static(legacyUploadPath, uploadStaticOptions));
 }
 
 const clientDistPath = path.resolve(__dirname, 'client', 'dist');
@@ -1902,7 +1943,9 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(clientDistPath, 'index.html'));
 });
 
-app.use(express.static(websitePath, staticOptions));
+// Logos and screenshots in /resources (used by link previews and the maintenance page).
+app.use('/resources', express.static(path.join(__dirname, 'resources'), staticOptions));
+if (websitePath) app.use(express.static(websitePath, staticOptions));
 app.use(express.static(adminPublicPath, staticOptions));
 
 codesSystem(app, ADMIN_PASSWORD, pool);

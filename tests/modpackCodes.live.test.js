@@ -43,6 +43,13 @@ async function main() {
         )
     `);
 
+    // Lux player token (normally from /api/lux/auth after Mojang confirmed the player).
+    await h.pool.query('CREATE TABLE IF NOT EXISTS lux_tokens (token_hash VARCHAR(64) PRIMARY KEY, uuid VARCHAR(40) NOT NULL, expires BIGINT NOT NULL)');
+    const playerToken = 'a'.repeat(64);
+    const sha = (v) => require('crypto').createHash('sha256').update(v).digest('hex');
+    await h.pool.query('INSERT INTO lux_tokens (token_hash, uuid, expires) VALUES (?, ?, ?) RETURNING uuid', [sha(playerToken), 'mc-uuid-1', Date.now() + 86400000]);
+    const playerHeaders = { 'X-Lux-Player-Token': playerToken };
+
     const adminId = await h.createUser({ googleId: 'g-admin', username: 'boss' });
     const userId = await h.createUser({ googleId: 'g-user', username: 'player' });
     await h.pool.query('UPDATE users SET role = ? WHERE id = ?', ['admin', adminId]);
@@ -60,9 +67,11 @@ async function main() {
 
     h.section('1) Normale Codes bleiben wie bisher');
 
-    res = await h.request({ method: 'POST', url: '/api/modpack/save', body: exportBody() });
+    res = await h.request({ method: 'POST', url: '/api/modpack/save', body: exportBody(), headers: playerHeaders });
     h.check('Export ohne Konto -> 200', res.status === 200 && res.body.success, res.body);
     const plainCode = res.body.code;
+    const plainOwnerToken = res.body.ownerToken;
+    h.check('Besitzer-Token wird einmal mitgegeben', /^[0-9a-f]{48}$/.test(String(plainOwnerToken)), res.body);
     h.check('kein Live-Code', res.body.live === false && res.body.expiryMode === 'default', res.body);
     const sevenDays = 7 * 24 * 60 * 60 * 1000;
     h.check('laeuft nach 7 Tagen ab', Math.abs(res.body.expires - (Date.now() + sevenDays)) < 60000, res.body.expires);
@@ -87,7 +96,7 @@ async function main() {
     res = await h.request({ url: '/api/modpack/admin/status', token: adminToken });
     h.check('Admin wird erkannt', res.status === 200 && res.body.isAdmin === true, res.body);
 
-    res = await h.request({ method: 'POST', url: '/api/modpack/save', token: adminToken, body: exportBody({ live: true, expiry: 'never' }) });
+    res = await h.request({ method: 'POST', url: '/api/modpack/save', token: adminToken, body: exportBody({ live: true, expiry: 'never' }), headers: playerHeaders });
     h.check('Live-Export -> 200', res.status === 200 && res.body.success, res.body);
     const liveCode = res.body.code;
     h.check('live, Revision 1, laeuft nie ab',
@@ -135,19 +144,49 @@ async function main() {
     h.check('Ablauf in 30 Tagen', Math.abs(res.body.expires - (Date.now() + 30 * 24 * 60 * 60 * 1000)) < 60000, res.body.expires);
 
     res = await h.request({ url: '/api/modpack/my-codes?uuid=mc-uuid-1' });
+    h.check('"Meine Codes" nur mit UUID (ohne Nachweis) -> 401', res.status === 401, res.body);
+    res = await h.request({ url: '/api/modpack/my-codes', headers: playerHeaders });
     const listed = (res.body.codes || []).find((c) => c.code === liveCode);
     h.check('"Meine Codes" zeigt Live-Status', listed && listed.live === true && listed.revision === 2 && listed.expiryMode === 'never', listed);
 
+    h.section('4b) Besitz und Datenschutz');
+
+    res = await h.request({ url: `/api/modpack/${liveCode}` });
+    h.check('oeffentlicher Abruf ohne IP, UUID und Token-Hash', res.status === 200
+        && !('owner_ip' in res.body.data) && !('owner_uuid' in res.body.data) && !('owner_token_hash' in res.body.data), res.body.data);
+
+    res = await h.request({ method: 'POST', url: '/api/modpack/save', body: exportBody({ ownerUuid: 'someone-else' }) });
+    const fakeOwned = res.body.code;
+    const fakeStored = JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'codes', `${fakeOwned}.json`), 'utf8'));
+    h.check('behauptete UUID ohne Nachweis wird nicht gespeichert', fakeStored.owner_uuid === null, fakeStored.owner_uuid);
+
+    res = await h.request({ method: 'DELETE', url: `/api/modpack/delete/${liveCode}?uuid=mc-uuid-1` });
+    h.check('Loeschen nur mit UUID -> 403', res.status === 403, res.body);
+    res = await h.request({ method: 'DELETE', url: `/api/modpack/delete/${fakeOwned}`, headers: { 'X-Forwarded-For': '127.0.0.1' } });
+    h.check('Loeschen mit gefaelschter IP -> 403', res.status === 403, res.body);
+    res = await h.request({ method: 'DELETE', url: `/api/modpack/delete/${fakeOwned}`, headers: { 'X-Code-Owner-Token': plainOwnerToken } });
+    h.check('fremdes Besitzer-Token -> 403', res.status === 403, res.body);
+    res = await h.request({ method: 'DELETE', url: `/api/modpack/delete/${plainCode}`, headers: { 'X-Code-Owner-Token': plainOwnerToken } });
+    h.check('eigenes Besitzer-Token loescht', res.status === 200 && res.body.success, res.body);
+    res = await h.request({ method: 'POST', url: '/api/modpack/save', body: exportBody(), headers: playerHeaders });
+    const playerCode = res.body.code;
+    res = await h.request({ method: 'DELETE', url: `/api/modpack/delete/${playerCode}`, headers: playerHeaders });
+    h.check('Spieler-Token loescht eigenen Code', res.status === 200 && res.body.success, res.body);
+
+    res = await h.request({ method: 'POST', url: '/api/modpack/save', body: exportBody(), headers: playerHeaders });
+    const plainCode2 = res.body.code;
+
     h.section('5) Abgelaufene Admin-Laufzeit');
 
-    const file = path.join(process.env.DATA_DIR, 'codes', `${plainCode}.json`);
+    const file = path.join(process.env.DATA_DIR, 'codes', `${plainCode2}.json`);
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
     stored.expires = Date.now() - 1000;
+    stored.expiryMode = 'custom';
     fs.writeFileSync(file, JSON.stringify(stored));
 
-    res = await h.request({ url: `/api/modpack/${plainCode}` });
+    res = await h.request({ url: `/api/modpack/${plainCode2}` });
     h.check('abgelaufener Code -> 404', res.status === 404, res.body);
-    res = await h.request({ url: `/api/modpack/${plainCode}/live` });
+    res = await h.request({ url: `/api/modpack/${plainCode2}/live` });
     h.check('Live-Abfrage eines abgelaufenen Codes -> 404', res.status === 404, res.body);
 }
 

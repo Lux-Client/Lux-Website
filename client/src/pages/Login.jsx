@@ -10,6 +10,7 @@ import {
 const URL_ERRORS = {
   no_user: 'Google sign-in did not work. If your account is banned, you cannot sign in.',
   server: 'Something went wrong on our side. Please try again.',
+  google: 'Google sign-in was cancelled or failed. Please try again.',
 }
 
 async function passkeyLogin(returnTo) {

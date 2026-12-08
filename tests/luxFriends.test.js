@@ -80,8 +80,12 @@ async function main() {
         const a = await api(alice, 'GET', '/friends');
         const b = a.body.friends.find((f) => f.name === 'Bob');
         assert.strictEqual(b.online, true);
-        assert.deepStrictEqual(b.activity, { kind: 'server', version: '1.21.11', server: 'Hypixel' });
-        assert.ok(!('address' in b.activity), 'the address is not shown to friends');
+        assert.deepStrictEqual(b.activity, { kind: 'server', version: '1.21.11', server: 'Hypixel', address: 'mc.hypixel.net' });
+        // a private server (no shared name) keeps its address hidden
+        await api(bob, 'POST', '/friends/poll', { kind: 'server', version: '1.21.11', server: null, address: '10.0.0.5', since: 0 });
+        const hidden = (await api(alice, 'GET', '/friends')).body.friends.find((f) => f.name === 'Bob');
+        assert.ok(!('address' in hidden.activity), 'a private address is not shown to friends');
+        await api(bob, 'POST', '/friends/poll', { kind: 'server', version: '1.21.11', server: 'Hypixel', address: 'mc.hypixel.net', since: 0 });
         const c = a.body.friends.find((f) => f.name === 'Carol');
         assert.strictEqual(c.online, false);
         // Dave is no friend and cannot read chats

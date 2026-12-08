@@ -167,7 +167,12 @@ function attachFriends(router, ctx) {
     }
 
     function activity(p) {
-        return p ? { kind: p.kind, version: p.version, server: p.server } : null;
+        if (!p) return null;
+        const out = { kind: p.kind, version: p.version, server: p.server };
+        // The mod only sends a server name for known public servers or when the player
+        // allowed sharing the address; only then may the launcher offer "Join".
+        if (p.kind === 'server' && p.server && p.address) out.address = p.address;
+        return out;
     }
 
     async function friendList(me) {

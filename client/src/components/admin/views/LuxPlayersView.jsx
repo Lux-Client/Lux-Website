@@ -20,6 +20,7 @@ async function call(url, options = {}) {
 
 const fmt = n => Number(n || 0).toLocaleString()
 const ago = ms => (ms ? new Date(ms).toLocaleString() : 'never')
+const days = ms => `${(Number(ms || 0) / 86400000).toFixed(1)} days`
 
 const NAME_COLORS = ['Normal', 'Fixed colour', 'Gradient', 'Rainbow', 'Pulse', 'Sparkle', 'Fire', 'Ice']
 const NAME_ANIMS = ['None', 'Wave', 'Bounce', 'Float', 'Shake']
@@ -207,8 +208,13 @@ export default function LuxPlayersView() {
                   <Badge tone={player.online ? 'success' : 'neutral'}>{player.online ? 'Online' : 'Offline'}</Badge>
                   {player.account && <Badge tone="info">Website: {player.account}</Badge>}
                   {player.socialBan && <Badge tone="danger">Banned from friends & chat</Badge>}
+                  {player.freeShopAt && <Badge tone="success">Whole shop free (playtime)</Badge>}
                 </div>
                 <p className="mt-0.5 font-mono text-[11px] text-white/30">{player.uuid} · last seen {ago(player.lastSeen)}</p>
+                <p className="mt-0.5 text-[11px] text-white/40">
+                  Playtime {days(player.playtime)}
+                  {player.freeShopAt ? ` · shop free since ${ago(player.freeShopAt)}` : player.freeShopAfter ? ` · shop free at ${days(player.freeShopAfter)}` : ''}
+                </p>
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 py-2">
                 <Coins className="h-4 w-4 text-primary" />

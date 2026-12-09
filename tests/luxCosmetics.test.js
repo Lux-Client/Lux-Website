@@ -21,12 +21,14 @@ async function main() {
     const known = { Alice: ALICE, Bob: BOB, Carol: 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0' };
     const hasJoined = async (name) => (known[name] ? { uuid: known[name], name } : null);
 
+    let luxRouter;
     await h.start({
         mount: (app) => {
             const createLuxRouter = require(path.join(__dirname, '..', 'routes', 'luxCosmetics.js'));
             const lookupName = async (name) => (name.toLowerCase() === 'winner' ? { uuid: WINNER, name: 'Winner' } : null);
             const fetchSkin = async (name) => (name.toLowerCase() === 'alice' ? { png: skinPng, slim: true, name: 'Alice' } : null);
-            app.use('/api/lux', createLuxRouter({ hasJoined, lookupName, fetchSkin, imageDir: path.join(h.storageRoot, 'lux-capes') }));
+            luxRouter = createLuxRouter({ hasJoined, lookupName, fetchSkin, imageDir: path.join(h.storageRoot, 'lux-capes') });
+            app.use('/api/lux', luxRouter);
         }
     });
     const conn = await h.pool.getConnection();
@@ -469,6 +471,70 @@ async function main() {
             const img = await h.request({ url: `/api/lux/images/${up.body.hash}.png`, token: carol, raw: true });
             assert.strictEqual(img.status, 200);
             assert.strictEqual((await sharp(img.body).metadata()).format, 'png');
+        }
+    });
+
+    await test('enough playtime (all versions together) makes the whole shop free', async () => {
+        const realNow = Date.now;
+        let clock = realNow() + 3600 * 1000;
+        Date.now = () => clock;
+        try {
+            const poll = (token, body) => h.request({ method: 'POST', url: '/api/lux/live', token, body });
+            const row = async (uuid) => (await h.pool.query('SELECT playtime_ms, free_shop_ms, free_shop_at FROM lux_players WHERE uuid = ?', [uuid]))[0][0];
+            // Alice plays 20 s, is in the menu 20 s (not counted), then away for a minute (not counted).
+            await luxRouter.flushPlaytime();
+            const before = Number((await row(ALICE)).playtime_ms);
+            await poll(alice, { uuids: [ALICE], playing: true });
+            clock += 20000;
+            await poll(alice, { uuids: [ALICE], playing: true });
+            clock += 20000;
+            await poll(alice, { uuids: [ALICE], playing: false });
+            clock += 60000;
+            await poll(alice, { uuids: [ALICE], playing: true });
+            await luxRouter.flushPlaytime();
+            const a = await row(ALICE);
+            assert.strictEqual(Number(a.playtime_ms) - before, 20000);
+            const day = 24 * 3600 * 1000;
+            assert.ok(Number(a.free_shop_ms) >= 5 * day && Number(a.free_shop_ms) <= 28 * day, 'threshold rolled between 5 days and 4 weeks');
+            assert.strictEqual(a.free_shop_at, null);
+            const paid = Object.entries((await h.request({ url: '/api/lux/shop', token: bob })).body.prices).find(([k, v]) => k.startsWith('cosmetic:') && v > 0)[0];
+            const bobShop = await h.request({ url: '/api/lux/shop', token: bob });
+            assert.ok(!bobShop.body.owned.includes(paid));
+            assert.strictEqual(bobShop.body.freeShop, false);
+
+            // Bob is 10 s short of his (rolled) threshold. Old mods send no "playing" flag: other players = in a world.
+            await h.pool.query('UPDATE lux_players SET free_shop_ms = ?, playtime_ms = ? WHERE uuid = ?', [5 * day, 5 * day - 10000, BOB]);
+            clock += 1000;
+            await poll(bob, { uuids: [ALICE, BOB] });
+            clock += 15000;
+            await poll(bob, { uuids: [ALICE, BOB] });
+            await luxRouter.flushPlaytime();
+            const b = await row(BOB);
+            assert.ok(Number(b.free_shop_at) > 0, 'unlocked');
+            const shopNow = await h.request({ url: '/api/lux/shop', token: bob });
+            assert.strictEqual(shopNow.body.freeShop, true);
+            for (const item of Object.keys(shopNow.body.prices)) assert.ok(shopNow.body.owned.includes(item), item);
+            const me = await h.request({ url: '/api/lux/me', token: bob });
+            assert.ok(me.body.gifts.some((g) => g.item === 'shop:all' && g.from === 'Lux Client'), 'pop-up in the game');
+            // Wearing a paid cosmetic now works, and others see it.
+            const buy = await h.request({ method: 'POST', url: '/api/lux/shop/buy', token: bob, body: { item: paid } });
+            assert.strictEqual(buy.status, 400, 'already owned');
+            const emote = Object.keys(shopNow.body.prices).find((k) => k.startsWith('emote:') && shopNow.body.prices[k] > 0);
+            if (emote) {
+                const em = await h.request({ method: 'POST', url: '/api/lux/me/emote', token: bob, body: { emote: emote.slice(6) } });
+                assert.strictEqual(em.status, 200, JSON.stringify(em.body));
+            }
+            // Unlocked once only: more playtime gives no second pop-up.
+            clock += 10000;
+            await poll(bob, { uuids: [BOB], playing: true });
+            await luxRouter.flushPlaytime();
+            const gifts = (await h.pool.query("SELECT COUNT(*) AS n FROM lux_gifts WHERE to_uuid = ? AND item = 'shop:all'", [BOB]))[0][0];
+            assert.strictEqual(Number(gifts.n), 1);
+            h.setSessionUser(admin);
+            const panel = await h.request({ url: `/api/lux/admin/players/${BOB}` });
+            assert.ok(panel.body.freeShopAt > 0 && panel.body.playtime >= 5 * day);
+        } finally {
+            Date.now = realNow;
         }
     });
 

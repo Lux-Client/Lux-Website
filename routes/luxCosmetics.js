@@ -39,6 +39,16 @@ const ID_RE = /^[a-z0-9_]{1,32}$/;
 /** An emote is forgotten after this long (looping emotes are stopped by the mod). */
 const EMOTE_MS = 10 * 60 * 1000;
 
+/** Playtime: two /live polls further apart than this are a break (game closed, menu, crash). */
+const PLAYTIME_GAP_MS = 30 * 1000;
+/** Collected playtime is written to the database this often. */
+const PLAYTIME_FLUSH_MS = 60 * 1000;
+/** Playtime after which the whole shop becomes free, rolled once per player in this range. */
+const FREE_SHOP_MIN_MS = 5 * 24 * 3600 * 1000;
+const FREE_SHOP_MAX_MS = 28 * 24 * 3600 * 1000;
+/** Pseudo item of the "gift" that tells the mod the whole shop is now free. */
+const FREE_SHOP_ITEM = 'shop:all';
+
 const UUID_RE = /^[0-9a-f]{32}$/;
 const HASH_RE = /^[0-9a-f]{64}$/;
 
@@ -139,6 +149,8 @@ function createLuxRouter(options = {}) {
     const lookupName = options.lookupName || mojangLookup;
     const fetchSkin = options.fetchSkin || ((name) => mojangSkin(name, lookupName));
     const allowOffline = options.allowOffline ?? process.env.LUX_ALLOW_OFFLINE === 'true';
+    const rollFreeShop = options.rollFreeShop
+        || (() => FREE_SHOP_MIN_MS + crypto.randomInt(0, (FREE_SHOP_MAX_MS - FREE_SHOP_MIN_MS) / 60000 + 1) * 60000);
     const imageDir = options.imageDir || path.join(
         process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data'),
         'lux-capes'
@@ -327,8 +339,88 @@ function createLuxRouter(options = {}) {
 
     async function ownedSet(uuid) {
         const [rows] = await pool.query('SELECT item FROM lux_owned WHERE uuid = ?', [uuid]);
-        return new Set(rows.map((r) => r.item));
+        const set = new Set(rows.map((r) => r.item));
+        const [p] = await pool.query('SELECT free_shop_at FROM lux_players WHERE uuid = ?', [uuid]);
+        return p[0] && p[0].free_shop_at ? withFreeShop(set) : set;
     }
+
+    /** Played long enough: everything that is for sale counts as owned (also items added later). */
+    function withFreeShop(set) {
+        for (const item of Object.keys(priceList())) set.add(item);
+        return set;
+    }
+
+    // ------------------------------------------------------------------ playtime -> free shop
+    /* The mod polls /live about every 1.5 s while it is in a world. The time between two polls of
+       the same account counts as playtime (gaps over PLAYTIME_GAP_MS do not), so two games open
+       at once do not count double. Kept in memory and written to the database once a minute. */
+    /** uuid -> { last, pending } */
+    const playtime = new Map();
+    /** sha256(token) -> { uuid, until } so /live does not need a database lookup every poll */
+    const liveTokens = new Map();
+
+    async function liveUuid(req) {
+        const header = req.get('authorization') || '';
+        if (!header.startsWith('Bearer ')) return null;
+        const token = header.slice(7).trim();
+        if (!/^[0-9a-f]{64}$/.test(token)) return null;
+        const hash = sha256(token);
+        const t = now();
+        const c = liveTokens.get(hash);
+        if (c && c.until > t) return c.uuid;
+        const [rows] = await pool.query('SELECT uuid FROM lux_tokens WHERE token_hash = ? AND expires > ?', [hash, t]);
+        const uuid = rows[0] ? rows[0].uuid : null;
+        liveTokens.set(hash, { uuid, until: t + (uuid ? 5 * 60 * 1000 : 60 * 1000) });
+        return uuid;
+    }
+
+    function countPlaytime(uuid, t) {
+        const e = playtime.get(uuid);
+        if (!e) {
+            playtime.set(uuid, { last: t, pending: 0 });
+            return;
+        }
+        const gap = t - e.last;
+        if (gap > 0 && gap <= PLAYTIME_GAP_MS) e.pending += gap;
+        if (gap > 0) e.last = t;
+    }
+
+    async function flushPlaytime() {
+        const t = now();
+        for (const [uuid, e] of [...playtime]) {
+            const ms = e.pending;
+            e.pending = 0;
+            if (t - e.last > PLAYTIME_GAP_MS) playtime.delete(uuid);
+            if (ms <= 0) continue;
+            try {
+                const [upd] = await pool.query(
+                    'UPDATE lux_players SET playtime_ms = playtime_ms + ?, free_shop_ms = COALESCE(free_shop_ms, ?) WHERE uuid = ? RETURNING playtime_ms, free_shop_ms, free_shop_at',
+                    [ms, rollFreeShop(), uuid]
+                );
+                const r = upd.rows[0];
+                if (r && !r.free_shop_at && Number(r.playtime_ms) >= Number(r.free_shop_ms)) await unlockFreeShop(uuid);
+            } catch (err) {
+                const back = playtime.get(uuid);
+                if (back) back.pending += ms; // next round
+            }
+        }
+    }
+
+    async function unlockFreeShop(uuid) {
+        const t = now();
+        const [done] = await pool.query(
+            'UPDATE lux_players SET free_shop_at = ? WHERE uuid = ? AND free_shop_at IS NULL RETURNING uuid', [t, uuid]
+        );
+        if (!done.affectedRows) return;
+        // Shown in the game like a gift ("Lux Client hat dir den kompletten Cosmetic-Shop geschenkt").
+        await pool.query(
+            'INSERT INTO lux_gifts (from_uuid, from_name, to_uuid, item, price, seen, created_at) VALUES (?, ?, ?, ?, 0, FALSE, ?) RETURNING id',
+            ['', 'Lux Client', uuid, FREE_SHOP_ITEM, t]
+        );
+        await bumpRev([uuid]);
+    }
+    const playtimeTimer = setInterval(() => { flushPlaytime().catch(() => {}); }, PLAYTIME_FLUSH_MS);
+    playtimeTimer.unref();
 
     // ------------------------------------------------------------------ prices
     /* Prices: luxShop.js holds the defaults, admins override them in the panel (lux_prices).
@@ -673,7 +765,7 @@ function createLuxRouter(options = {}) {
         const out = {};
         if (uuids.length) {
             const [rows] = await pool.query(
-                `SELECT uuid, name, cape, name_style, cosmetics, rev FROM lux_players WHERE last_seen > ? AND uuid IN (${uuids.map(() => '?').join(',')})`,
+                `SELECT uuid, name, cape, name_style, cosmetics, rev, free_shop_at FROM lux_players WHERE last_seen > ? AND uuid IN (${uuids.map(() => '?').join(',')})`,
                 [now() - ONLINE_MS, ...uuids]
             );
             const capes = rows.map((r) => parse(r.cape));
@@ -700,7 +792,8 @@ function createLuxRouter(options = {}) {
                 }
             };
             rows.forEach((r, i) => {
-                const owned = ownedBy.get(r.uuid) || new Set();
+                let owned = ownedBy.get(r.uuid) || new Set();
+                if (r.free_shop_at) owned = withFreeShop(new Set(owned));
                 out[r.uuid] = {
                     name: r.name,
                     cape: publicCape(capes[i], approved),
@@ -794,6 +887,12 @@ function createLuxRouter(options = {}) {
             if (em && t - em.started < EMOTE_MS) o.emote = { id: em.id, age: t - em.started, partner: em.partner || null };
             out[u] = o;
         }
+        // Playtime: newer mods say whether they are in a world; older ones only send other players there.
+        const playing = req.body && (req.body.playing === true || (req.body.playing === undefined && uuids.length > 1));
+        if (playing) {
+            const me = await liveUuid(req);
+            if (me) countPlaytime(me, t);
+        }
         await loadPrices();
         res.set('Cache-Control', 'no-store');
         res.json({ players: out, now: t, shop: prices.version, aliases });
@@ -811,7 +910,10 @@ function createLuxRouter(options = {}) {
         const p = await requireMod(req);
         await loadPrices();
         res.set('Cache-Control', 'no-store');
-        res.json({ credits: Number(p.credits || 0), prices: priceList(), version: prices.version, owned: [...(await ownedSet(p.uuid))] });
+        res.json({
+            credits: Number(p.credits || 0), prices: priceList(), version: prices.version, owned: [...(await ownedSet(p.uuid))],
+            freeShop: Boolean(p.free_shop_at)
+        });
     }));
 
     async function logCredits(uuid, delta, balance, reason, actor) {
@@ -1280,6 +1382,9 @@ function createLuxRouter(options = {}) {
             cosmetics: parse(p.cosmetics),
             nameStyle: parse(p.name_style),
             socialBan,
+            playtime: Number(p.playtime_ms || 0),
+            freeShopAfter: p.free_shop_ms === null || p.free_shop_ms === undefined ? null : Number(p.free_shop_ms),
+            freeShopAt: p.free_shop_at ? Number(p.free_shop_at) : null,
             cape: parse(p.cape),
             owned: owned.map((o) => ({ item: o.item, price: Number(o.price), source: o.source, at: Number(o.acquired_at) })),
             log: log.map((l) => ({ delta: Number(l.delta), balance: Number(l.balance), reason: l.reason, actor: l.actor, at: Number(l.created_at) }))
@@ -1460,6 +1565,7 @@ function createLuxRouter(options = {}) {
         for (const [k, v] of emotes) if (t - v.started > EMOTE_MS) emotes.delete(k);
         for (const [k, v] of live) if (t - v.seen > ONLINE_MS) live.delete(k);
         for (const [k, v] of missing) if (v < t) missing.delete(k);
+        for (const [k, v] of liveTokens) if (v.until < t) liveTokens.delete(k);
         try {
             await pool.query('DELETE FROM lux_tokens WHERE expires < ?', [t]);
         } catch {
@@ -1468,6 +1574,7 @@ function createLuxRouter(options = {}) {
     }, 10 * 60 * 1000);
     cleanup.unref();
 
+    router.flushPlaytime = flushPlaytime; // tests
     return router;
 }
 

@@ -20,6 +20,11 @@ async function createLuxTables(connection) {
     // Lux Credits (only handed out by admins) and when the profile last changed (clients refetch then).
     await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS credits INTEGER NOT NULL DEFAULT 0');
     await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS rev BIGINT NOT NULL DEFAULT 0');
+    // Playtime with the mod (all MC versions together). Once it passes free_shop_ms (rolled per
+    // player, at least 5 days) the whole shop is free for them from free_shop_at on.
+    await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS playtime_ms BIGINT NOT NULL DEFAULT 0');
+    await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS free_shop_ms BIGINT');
+    await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS free_shop_at BIGINT');
 
     // What a player unlocked with credits (or got from an admin).
     await connection.query(`

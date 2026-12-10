@@ -12,12 +12,16 @@ const DAVE = 'd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4';
 
 async function main() {
     const h = new Harness();
+    let luxRouter;
+    let friendsApi;
     const known = { Alice: ALICE, Bob: BOB, Carol: CAROL, Dave: DAVE };
     const hasJoined = async (name) => (known[name] ? { uuid: known[name], name } : null);
     await h.start({
         mount: (app) => {
             const createLuxRouter = require(path.join(__dirname, '..', 'routes', 'luxCosmetics.js'));
-            app.use('/api/lux', createLuxRouter({ hasJoined, lookupName: async () => null, imageDir: path.join(h.storageRoot, 'lux-capes') }));
+            luxRouter = createLuxRouter({ hasJoined, lookupName: async () => null, imageDir: path.join(h.storageRoot, 'lux-capes') });
+            friendsApi = luxRouter.luxFriends;
+            app.use('/api/lux', luxRouter);
         }
     });
     const conn = await h.pool.getConnection();
@@ -190,8 +194,139 @@ async function main() {
         const unban = await h.request({ method: 'DELETE', url: `/api/lux/admin/players/${BOB}/social-ban` });
         assert.strictEqual(unban.status, 200);
         h.setSessionUser(null);
+        await new Promise((r) => setTimeout(r, 1100)); // one message per second
         const back = await api(bob, 'POST', `/friends/messages/${ALICE}`, { text: 'back' });
         assert.strictEqual(back.status, 200);
+    });
+
+    const sharp = require('sharp');
+    const base = () => `http://127.0.0.1:${h.server.address().port}/api/lux`;
+    const upload = async (token, buf, type = 'application/octet-stream') => {
+        const r = await fetch(`${base()}/friends/images`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': type }, body: buf });
+        return { status: r.status, body: await r.json().catch(() => null) };
+    };
+    const getImage = async (token, id, size) => fetch(`${base()}/friends/images/${id}${size ? `?size=${size}` : ''}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+    const wait = () => new Promise((r) => setTimeout(r, 1100));
+
+    await test('pictures: only real PNG/JPEG/WebP, re-encoded to WebP without metadata', async () => {
+        const png = await sharp({ create: { width: 300, height: 200, channels: 4, background: '#ff0000' } })
+            .png().withMetadata({ exif: { IFD0: { ImageDescription: 'secret-gps-here' } } }).toBuffer();
+        const up = await upload(alice, png, 'image/png');
+        assert.strictEqual(up.status, 200, JSON.stringify(up.body));
+        assert.match(up.body.id, /^[0-9a-f]{32}$/);
+        assert.strictEqual(up.body.w, 300);
+        assert.ok(up.body.tw <= 480);
+
+        const html = Buffer.from('<html><script>alert(1)</script></html>'.padEnd(64, ' '));
+        assert.strictEqual((await upload(alice, html, 'image/png')).status, 400);
+        const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"></svg>');
+        assert.strictEqual((await upload(alice, svg)).status, 400);
+        const gif = await sharp({ create: { width: 10, height: 10, channels: 3, background: '#000' } }).gif().toBuffer();
+        assert.strictEqual((await upload(alice, gif)).status, 400, 'GIF is not allowed');
+        // decompression bomb: header claims 30000 x 30000 pixels
+        const bomb = Buffer.from(png);
+        bomb.writeUInt32BE(30000, 16);
+        bomb.writeUInt32BE(30000, 20);
+        bomb.writeUInt32BE(require('zlib').crc32(bomb.subarray(12, 29)) >>> 0, 29);
+        const b = await upload(alice, bomb);
+        assert.strictEqual(b.status, 400);
+        // PNG header, but broken data after it
+        const broken = Buffer.concat([png.slice(0, 40), Buffer.alloc(200, 0x41)]);
+        assert.strictEqual((await upload(alice, broken)).status, 400);
+        // JPEG bytes claiming nothing - a JPEG with a PHP/HTML tail is decoded and re-encoded, the tail is gone
+        const jpeg = Buffer.concat([await sharp({ create: { width: 64, height: 64, channels: 3, background: '#00f' } }).jpeg().toBuffer(), Buffer.from('<?php system($_GET[1]); ?>')]);
+        const j = await upload(alice, jpeg);
+        assert.strictEqual(j.status, 200);
+
+        // not sent yet: nobody but the owner may load it
+        assert.strictEqual((await getImage(bob, up.body.id)).status, 404);
+        const send = await api(alice, 'POST', `/friends/messages/${BOB}`, { text: '', images: [up.body.id, j.body.id] });
+        assert.strictEqual(send.status, 200, JSON.stringify(send.body));
+        assert.strictEqual(send.body.message.images.length, 2);
+        assert.strictEqual(send.body.message.text, '[2 Bilder]', 'older mods see a placeholder');
+        assert.strictEqual(send.body.message.caption, '');
+
+        const r = await getImage(bob, up.body.id);
+        assert.strictEqual(r.status, 200);
+        assert.strictEqual(r.headers.get('content-type'), 'image/webp');
+        assert.strictEqual(r.headers.get('x-content-type-options'), 'nosniff');
+        assert.strictEqual(r.headers.get('cross-origin-resource-policy'), 'cross-origin');
+        assert.match(r.headers.get('content-security-policy'), /sandbox/);
+        const served = Buffer.from(await r.arrayBuffer());
+        assert.strictEqual(served.toString('latin1', 8, 12), 'WEBP');
+        assert.ok(!served.includes(Buffer.from('secret-gps-here')), 'metadata is stripped');
+        const meta = await sharp(served).metadata();
+        assert.ok(!meta.exif && !meta.xmp && !meta.icc, 'no exif/xmp/icc');
+        const jr = Buffer.from(await (await getImage(bob, j.body.id)).arrayBuffer());
+        assert.ok(!jr.includes(Buffer.from('<?php')), 'appended data is gone');
+        assert.strictEqual((await getImage(bob, up.body.id, 'thumb')).status, 200);
+        // strangers and missing tokens get nothing
+        assert.strictEqual((await getImage(dave, up.body.id)).status, 404);
+        assert.strictEqual((await getImage(null, up.body.id)).status, 401);
+
+        // the chat shows them too, and a picture can only be sent once
+        const chat = await api(bob, 'GET', `/friends/messages/${ALICE}`);
+        assert.strictEqual(chat.body.messages.at(-1).images.length, 2);
+        await wait();
+        const again = await api(alice, 'POST', `/friends/messages/${BOB}`, { images: [up.body.id] });
+        assert.strictEqual(again.status, 400);
+    });
+
+    await test('pictures: at most 4 per message, only own uploads', async () => {
+        const small = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#0f0' } }).webp().toBuffer();
+        const ids = [];
+        for (let i = 0; i < 5; i++) ids.push((await upload(alice, small)).body.id);
+        await wait();
+        const five = await api(alice, 'POST', `/friends/messages/${BOB}`, { images: ids });
+        assert.strictEqual(five.status, 400);
+        const bobImg = (await upload(bob, small)).body.id;
+        const foreign = await api(alice, 'POST', `/friends/messages/${BOB}`, { images: [bobImg] });
+        assert.strictEqual(foreign.status, 400, 'cannot send someone else\'s upload');
+        const bad = await api(alice, 'POST', `/friends/messages/${BOB}`, { images: ['../../etc/passwd'] });
+        assert.strictEqual(bad.status, 400);
+        const four = await api(alice, 'POST', `/friends/messages/${BOB}`, { text: 'look', images: ids.slice(0, 4) });
+        assert.strictEqual(four.status, 200, JSON.stringify(four.body));
+        assert.strictEqual(four.body.message.text, 'look');
+        assert.strictEqual(four.body.message.caption, 'look');
+    });
+
+    await test('profile of a friend, not of strangers', async () => {
+        const p = await api(alice, 'GET', `/friends/profile/${BOB}`);
+        assert.strictEqual(p.status, 200, JSON.stringify(p.body));
+        assert.strictEqual(p.body.name, 'Bob');
+        assert.ok(p.body.friendsSince > 0);
+        assert.ok(p.body.messages >= 2);
+        const stranger = await api(dave, 'GET', `/friends/profile/${BOB}`);
+        assert.strictEqual(stranger.status, 403);
+    });
+
+    await test('friend cap on both sides', async () => {
+        const { MAX_FRIENDS } = require(path.join(__dirname, '..', 'luxFriends.js'));
+        const overview = await api(dave, 'GET', '/friends');
+        assert.strictEqual(overview.body.limit, MAX_FRIENDS);
+        for (let i = 0; i < MAX_FRIENDS; i++) {
+            const fake = `e${String(i).padStart(31, '0')}`;
+            await h.pool.query('INSERT INTO lux_friends (a_uuid, b_uuid, created_at) VALUES (?, ?, ?) RETURNING a_uuid', [DAVE < fake ? DAVE : fake, DAVE < fake ? fake : DAVE, 1]);
+        }
+        const mine = await api(dave, 'POST', '/friends/request', { name: 'Alice' });
+        assert.strictEqual(mine.status, 409);
+        assert.match(mine.body.error, /maximum/);
+        const theirs = await api(alice, 'POST', '/friends/request', { name: 'Dave' });
+        assert.strictEqual(theirs.status, 409);
+        await h.pool.query('DELETE FROM lux_friends WHERE a_uuid LIKE ? OR b_uuid LIKE ?', ['e%', 'e%']);
+    });
+
+    await test('unsent pictures are cleaned up', async () => {
+        const small = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#00f' } }).png().toBuffer();
+        const id = (await upload(bob, small)).body.id;
+        await h.pool.query('UPDATE lux_chat_images SET created_at = 1 WHERE id = ?', [id]);
+        const [rows] = await h.pool.query('SELECT id FROM lux_chat_images WHERE id = ?', [id]);
+        assert.strictEqual(rows.length, 1);
+        await friendsApi.cleanImages(Date.now());
+        const [after] = await h.pool.query('SELECT id FROM lux_chat_images WHERE id = ?', [id]);
+        assert.strictEqual(after.length, 0);
     });
 
     await test('removing a friend', async () => {

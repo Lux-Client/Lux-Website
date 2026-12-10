@@ -1545,6 +1545,7 @@ function createLuxRouter(options = {}) {
     // ------------------------------------------------------------------ friends, chat, invites
 
     const friends = attachFriends(router, { requireMod, requireAdmin, audit, wrap, HttpError });
+    router.luxFriends = friends; // for tests (picture clean-up)
 
     // ------------------------------------------------------------------ errors
 

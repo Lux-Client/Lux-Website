@@ -1918,8 +1918,10 @@ const uploadStaticOptions = {
     setHeaders: (res, filePath) => {
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
-        res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
         const ext = path.extname(filePath).toLowerCase();
+        // Bilder (Avatare, Banner) bindet auch der Launcher ein, der von localhost bzw.
+        // file:// laeuft -- mit 'same-site' blockiert Chromium sie dort (blocked:CORP).
+        res.setHeader('Cross-Origin-Resource-Policy', UPLOAD_IMAGE_TYPES.has(ext) ? 'cross-origin' : 'same-site');
         if (UPLOAD_IMAGE_TYPES.has(ext)) {
             res.setHeader('Cache-Control', 'public, max-age=86400');
         } else {

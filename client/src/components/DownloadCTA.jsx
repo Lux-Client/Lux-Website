@@ -103,7 +103,7 @@ export default function DownloadCTA({ onDownload }) {
             className="shine group relative flex items-center gap-3 overflow-hidden rounded-xl bg-primary px-10 py-4 text-base font-bold text-black shadow-glow transition-all hover:bg-primary-light hover:shadow-glow-lg active:scale-[0.97]"
           >
             <Download className="h-5 w-5" />
-            Download Lux Client
+            Download Lux Launcher
           </button>
           <div className="flex items-center gap-3 text-xs text-white/20">
             <a

@@ -18,6 +18,7 @@ import ExtensionDetail from './pages/ExtensionDetail'
 import Extensions from './pages/Extensions'
 import Imprint from './pages/Imprint'
 import LandingPage from './pages/LandingPage'
+import LuxClientMod from './pages/LuxClientMod'
 import Maintenance from './pages/Maintenance'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -44,6 +45,8 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/extensions" element={<Extensions />} />
         <Route path="/extensions/:id" element={<ExtensionDetail />} />
+        <Route path="/client" element={<LuxClientMod />} />
+        <Route path="/mod" element={<Navigate to="/client" replace />} />
         <Route path="/capes" element={<Capes />} />
         <Route path="/capes/:id" element={<Suspense fallback={null}><CapeDetail /></Suspense>} />
         <Route path="/dashboard" element={<Dashboard />} />

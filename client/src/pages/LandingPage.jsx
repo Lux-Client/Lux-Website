@@ -7,6 +7,7 @@ import Showcase from '../components/Showcase'
 import DownloadCTA from '../components/DownloadCTA'
 import Footer from '../components/Footer'
 import DownloadModal from '../components/DownloadModal'
+import LuxClientSection from '../components/LuxClientSection'
 
 const REPO = 'Lux-Client/Lux-Client'
 
@@ -21,6 +22,8 @@ const FALLBACK_RELEASE = {
 
 export default function LandingPage() {
   const [modalOpen,    setModalOpen]    = useState(false)
+  const [modalTab,     setModalTab]     = useState('launcher')
+  const openDownload = (tab = 'launcher') => { setModalTab(tab); setModalOpen(true) }
   const [releaseData,  setReleaseData]  = useState(FALLBACK_RELEASE)
 
   useEffect(() => {
@@ -49,17 +52,19 @@ export default function LandingPage() {
 
   return (
     <div className="bg-background min-h-screen">
-      <Navbar onDownload={() => setModalOpen(true)} />
-      <Hero onDownload={() => setModalOpen(true)} version={releaseData.version} />
+      <Navbar onDownload={() => openDownload('launcher')} />
+      <Hero onDownload={() => openDownload('launcher')} version={releaseData.version} />
       <StatsBar />
       <Features />
       <Showcase />
-      <DownloadCTA onDownload={() => setModalOpen(true)} />
+      <LuxClientSection onDownloadMod={() => openDownload('client')} />
+      <DownloadCTA onDownload={() => openDownload('launcher')} />
       <Footer />
       <DownloadModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
         releaseData={releaseData}
+        initialTab={modalTab}
       />
     </div>
   )

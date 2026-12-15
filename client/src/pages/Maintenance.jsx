@@ -69,14 +69,14 @@ export default function Maintenance() {
       <div className="relative z-10 max-w-3xl">
         <div className="relative mx-auto mb-8 inline-block">
           <div className="absolute inset-0 rounded-full bg-primary/30 blur-2xl" />
-          <img src="/resources/lux_icon.png?v=3" alt="Lux Client" className="relative mx-auto h-28 w-28 animate-pulse object-contain" />
+          <img src="/resources/lux_icon.png?v=3" alt="Lux" className="relative mx-auto h-28 w-28 animate-pulse object-contain" />
         </div>
 
         <h1 className="text-5xl font-black tracking-tight text-white md:text-7xl">
           <span className="text-gradient">System</span> Maintenance
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-xl text-gray-400 md:text-2xl">
-          We are performing scheduled upgrades to improve the Lux Client experience. Please check back shortly.
+          We are performing scheduled upgrades to improve Lux. Please check back shortly.
         </p>
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-4">

@@ -39,7 +39,7 @@ function RecoveryCodes({ codes, onDone }) {
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* ignore */ }
   }
   const download = () => {
-    const url = URL.createObjectURL(new Blob([`Lux Client recovery codes\nEach code works once.\n\n${text}\n`], { type: 'text/plain' }))
+    const url = URL.createObjectURL(new Blob([`Lux account recovery codes\nEach code works once.\n\n${text}\n`], { type: 'text/plain' }))
     const a = document.createElement('a')
     a.href = url; a.download = 'lux-recovery-codes.txt'; a.click()
     URL.revokeObjectURL(url)

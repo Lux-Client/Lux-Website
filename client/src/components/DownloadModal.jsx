@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Download, Copy, Check, Terminal } from 'lucide-react'
 import LinuxIcon from './icons/LinuxIcon'
+import LuxModDownload from './LuxModDownload'
 
 const PLATFORMS = (links) => [
   {
@@ -65,15 +66,16 @@ const DEFAULT_LINKS = {
   mac:      `https://github.com/${REPO}/releases/latest/download/Lux-setup.dmg`,
 }
 
-export default function DownloadModal({ isOpen, onClose, releaseData }) {
+export default function DownloadModal({ isOpen, onClose, releaseData, initialTab = 'launcher' }) {
   const links = releaseData ?? DEFAULT_LINKS
+  const [tab, setTab] = useState(initialTab)
   const [copied, setCopied] = useState(null)
   const [macExpanded, setMacExpanded] = useState(false)
 
   useEffect(() => {
-    if (isOpen) document.body.style.overflow = 'hidden'
+    if (isOpen) { document.body.style.overflow = 'hidden'; setTab(initialTab) }
     else { document.body.style.overflow = ''; setMacExpanded(false) }
-  }, [isOpen])
+  }, [isOpen, initialTab])
 
   const copy = async (text, id) => {
     try {
@@ -107,13 +109,13 @@ export default function DownloadModal({ isOpen, onClose, releaseData }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className="relative z-10 w-full max-w-[440px] overflow-y-auto max-h-[90vh] rounded-2xl border border-white/8 bg-[#0f0f0f] shadow-[0_40px_120px_rgba(0,0,0,0.8)]"
+            className="relative z-10 w-full max-w-[480px] overflow-y-auto max-h-[90vh] rounded-2xl border border-white/8 bg-[#0f0f0f] shadow-[0_40px_120px_rgba(0,0,0,0.8)]"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/6 px-6 py-5">
               <div>
-                <h3 className="text-lg font-bold text-white">Download Lux Client</h3>
-                {links.version && (
+                <h3 className="text-lg font-bold text-white">{tab === 'launcher' ? 'Download Lux Launcher' : 'Download Lux Client mod'}</h3>
+                {tab === 'launcher' && links.version && (
                   <span className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-white/30">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.8)]" />
                     Latest: {links.version}
@@ -128,6 +130,31 @@ export default function DownloadModal({ isOpen, onClose, releaseData }) {
               </button>
             </div>
 
+            {/* Launcher app or the mod on its own */}
+            <div className="grid grid-cols-2 gap-1 border-b border-white/6 p-2">
+              {[
+                { id: 'launcher', label: 'Lux Launcher', sub: 'Desktop app, mod built in' },
+                { id: 'client',   label: 'Lux Client',   sub: 'Mod only (.jar)' },
+              ].map(t => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTab(t.id)}
+                  className={`rounded-lg px-3 py-2 text-left transition-colors ${tab === t.id ? 'bg-white/6' : 'hover:bg-white/[0.03]'}`}
+                >
+                  <div className={`text-sm font-bold ${tab === t.id ? 'text-primary' : 'text-white/60'}`}>{t.label}</div>
+                  <div className="text-[11px] text-white/30">{t.sub}</div>
+                </button>
+              ))}
+            </div>
+
+            {tab === 'client' && (
+              <div className="p-4">
+                <LuxModDownload compact />
+              </div>
+            )}
+
+            {tab === 'launcher' && (<>
             {/* Platform list */}
             <div className="flex flex-col gap-1.5 p-4">
               {platforms.map(plat => {
@@ -222,6 +249,7 @@ export default function DownloadModal({ isOpen, onClose, releaseData }) {
                 ))}
               </div>
             </div>
+            </>)}
           </motion.div>
         </div>
       )}

@@ -5,7 +5,8 @@ import { Github, Download, X, Menu, ChevronRight } from 'lucide-react'
 import useAuth, { fixPath } from '../hooks/useAuth'
 
 const NAV_LINKS = [
-  { to: '/#features', label: 'Features' },
+  { to: '/#features', label: 'Launcher' },
+  { to: '/client', label: 'Lux Client' },
   { to: '/extensions', label: 'Extensions' },
   { to: '/capes', label: 'Capes' },
   { to: '/docs', label: 'Docs' },
@@ -70,13 +71,13 @@ export default function Navbar({ onDownload }) {
             <div className="relative flex h-8 w-8 items-center justify-center">
               <img
                 src="/resources/lux_icon.png?v=3"
-                alt="Lux Client"
+                alt="Lux Launcher"
                 className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-110"
               />
               <div className="absolute inset-0 rounded-full bg-primary/20 opacity-0 blur-md transition-opacity group-hover:opacity-100" />
             </div>
             <span className="text-[15px] font-extrabold tracking-tight text-white">
-              Lux <span className="text-primary">Client</span>
+              Lux <span className="text-primary">Launcher</span>
             </span>
           </Link>
 

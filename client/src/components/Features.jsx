@@ -63,7 +63,7 @@ export default function Features() {
             Everything you <span className="text-gradient-static italic">need.</span>
           </h2>
           <p className="section-subtitle">
-            Lux Client packs powerful tools into a beautiful, lightweight interface that stays out of your way.
+            Lux Launcher packs powerful tools into a beautiful, lightweight interface that stays out of your way.
           </p>
         </motion.div>
 

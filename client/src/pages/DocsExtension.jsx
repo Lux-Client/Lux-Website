@@ -5,7 +5,7 @@ export default function DocsExtension() {
   return (
     <DocsArticleLayout
       title="Extension Development Guide"
-      description="Build, package, and ship custom Lux Client extensions with the same workflow used by the legacy marketplace."
+      description="Build, package, and ship custom Lux Launcher extensions with the same workflow used by the legacy marketplace."
       sections={extensionSections}
       sidebarGroups={extensionSidebarGroups}
     />

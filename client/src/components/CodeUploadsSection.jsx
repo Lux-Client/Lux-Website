@@ -8,7 +8,7 @@ function formatBytes(bytes) {
   return `${(bytes / Math.pow(1024, index)).toFixed(index === 0 ? 0 : 1)} ${units[index]}`
 }
 
-// Modpack codes created in Lux Client while signed in. Files that neither Modrinth nor
+// Modpack codes created in the Lux Launcher while signed in. Files that neither Modrinth nor
 // CurseForge know were uploaded to the account's cloud storage for the code. They share
 // the storage with cloud instances and are deleted together with the code.
 export default function CodeUploadsSection() {
@@ -75,7 +75,7 @@ export default function CodeUploadsSection() {
         </span>
         <div>
           <h2 className="text-sm font-bold text-white">Modpack codes</h2>
-          <p className="text-xs text-white/30">Codes you created in Lux Client and the files they carry</p>
+          <p className="text-xs text-white/30">Codes you created in the Lux Launcher and the files they carry</p>
         </div>
       </div>
 

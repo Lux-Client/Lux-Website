@@ -151,7 +151,7 @@ export default function CodesView({ codes, onRefresh, onDelete }) {
       }
     >
       {codes.length === 0 ? (
-        <EmptyState icon={Code2} title="No active codes" message="Share codes created in Lux Client show up here until they expire." />
+        <EmptyState icon={Code2} title="No active codes" message="Share codes created in the Lux Launcher show up here until they expire." />
       ) : filtered.length === 0 ? (
         <EmptyState icon={Code2} title="No match" message={`Nothing matches “${query}”.`} />
       ) : (

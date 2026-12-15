@@ -37,7 +37,7 @@ export default function Changelog() {
         <header className="mb-12 text-center">
           <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Changelog</p>
           <h1 className="mt-4 text-5xl font-black tracking-tight text-white">Releases</h1>
-          <p className="mt-4 text-gray-400">Every published Lux Client release, pulled straight from GitHub.</p>
+          <p className="mt-4 text-gray-400">Every published Lux Launcher release, pulled straight from GitHub.</p>
         </header>
 
         {error ? (

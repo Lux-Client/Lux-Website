@@ -318,7 +318,7 @@ export default function LuxPlayersView() {
         )}
       </Panel>
 
-      <Panel title="Banned from friends & chat" description="Players who can no longer add friends, write messages or send invites in the Lux Client.">
+      <Panel title="Banned from friends & chat" description="Players who can no longer add friends, write messages or send invites in the Lux Launcher and the Lux Client mod.">
         {bans.length === 0 ? (
           <EmptyState icon={MessageSquareOff} title="Nobody banned" message="Ban a player above (look them up first)." />
         ) : (

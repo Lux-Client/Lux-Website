@@ -17,7 +17,7 @@ const CARDS = [
     icon: Puzzle,
     color: '#7c3aed',
     title: 'Extension Dev Guide',
-    description: 'Build, package, and publish your own extensions and themes for Lux Client.',
+    description: 'Build, package, and publish your own extensions and themes for the Lux Launcher.',
     tags: ['API', 'Hooks', 'Publishing', 'Examples'],
   },
 ]
@@ -35,13 +35,13 @@ export default function Docs() {
           className="mb-12 flex items-start gap-4"
         >
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 border border-primary/15">
-            <img src="/resources/lux_icon.png?v=3" alt="Lux Client" className="h-7 w-7 object-contain" />
+            <img src="/resources/lux_icon.png?v=3" alt="Lux" className="h-7 w-7 object-contain" />
           </div>
           <div>
             <div className="section-label mb-3">Documentation</div>
-            <h1 className="text-4xl font-black tracking-tight text-white md:text-5xl">Lux Client Docs</h1>
+            <h1 className="text-4xl font-black tracking-tight text-white md:text-5xl">Lux Docs</h1>
             <p className="mt-3 max-w-xl text-base text-white/40">
-              Everything you need to use and extend Lux Client.
+              Everything you need to use and extend the Lux Launcher and the Lux Client mod.
             </p>
           </div>
         </motion.div>

@@ -71,7 +71,7 @@ function CodeEntry() {
         <p className="text-xs font-black uppercase tracking-[0.3em] text-primary/80">Modpack Code</p>
         <h1 className="mt-4 text-4xl font-black text-white">What&apos;s inside a code?</h1>
         <p className="mt-4 text-gray-400">
-          Enter a Lux Client modpack code to see its mods, resource packs, shaders and settings before installing anything.
+          Enter a Lux Launcher modpack code to see its mods, resource packs, shaders and settings before installing anything.
         </p>
         <form
           className="mt-8 flex w-full flex-col gap-3 sm:flex-row"
@@ -272,7 +272,7 @@ function CodePreviewPage({ code }) {
                   <p className="mt-1 w-full text-sm text-gray-400">
                     Nothing happened?{' '}
                     <Link to="/" className="text-primary underline underline-offset-2 hover:text-primary-dark">
-                      Make sure Lux Client is installed
+                      Make sure the Lux Launcher is installed
                     </Link>{' '}
                     and running, then try again. You can also enter the code <span className="font-mono text-white">{pack.code}</span> in Lux under Import → Code.
                   </p>

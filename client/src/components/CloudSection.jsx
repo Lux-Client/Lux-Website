@@ -181,7 +181,7 @@ export default function CloudSection() {
               <div className="py-8 text-center">
                 <p className="text-sm text-white/40">No instance is in the cloud yet.</p>
                 <p className="mt-1 text-xs text-white/25">
-                  Sign in inside Lux Client, open an instance and turn on Cloud Sync.
+                  Sign in inside the Lux Launcher, open an instance and turn on Cloud Sync.
                 </p>
               </div>
             )}

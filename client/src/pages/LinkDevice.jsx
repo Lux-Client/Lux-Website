@@ -77,7 +77,7 @@ export default function LinkDevice() {
     return (
       <PageShell>
         <main className="mx-auto max-w-lg px-6 pb-24 pt-32 text-center">
-          <h1 className="text-4xl font-black text-white">Connect Lux Client</h1>
+          <h1 className="text-4xl font-black text-white">Connect the Lux Launcher</h1>
           <p className="mt-4 text-gray-400">Sign in first, then come back to enter the code from your launcher.</p>
           <a
             href={`/login?returnTo=${encodeURIComponent('/link')}`}
@@ -171,7 +171,7 @@ export default function LinkDevice() {
           {(state === 'idle' || state === 'looking') && (
             <form onSubmit={lookup}>
               <label htmlFor="pair-code" className="block text-sm font-medium text-gray-300">
-                Enter the six characters shown in Lux Client
+                Enter the six characters shown in the Lux Launcher
               </label>
 
               <input

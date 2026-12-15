@@ -6,7 +6,9 @@ const COLUMNS = [
   {
     heading: 'Product',
     links: [
-      { label: 'Features', to: '/#features' },
+      { label: 'Lux Launcher', to: '/#features' },
+      { label: 'Lux Client mod', to: '/client' },
+      { label: 'Capes', to: '/capes' },
       { label: 'Extensions', to: '/extensions' },
       { label: 'Changelog', to: '/changelog' },
     ],
@@ -61,9 +63,9 @@ export default function Footer() {
             {/* Brand */}
             <div>
               <Link to="/" className="group mb-5 flex items-center gap-2.5">
-                <img src="/resources/lux_icon.png?v=3" alt="Lux Client" className="h-7 w-7 object-contain" />
+                <img src="/resources/lux_icon.png?v=3" alt="Lux Launcher" className="h-7 w-7 object-contain" />
                 <span className="text-[15px] font-extrabold text-white">
-                  Lux <span className="text-primary">Client</span>
+                  Lux <span className="text-primary">Launcher</span>
                 </span>
               </Link>
               <p className="mb-5 max-w-[220px] text-sm leading-relaxed text-white/30">
@@ -111,7 +113,7 @@ export default function Footer() {
           {/* Bottom bar */}
           <div className="flex flex-col items-center justify-between gap-4 border-t border-white/5 pt-8 sm:flex-row">
             <p className="text-xs text-white/20">
-              &copy; 2026 Lux Client · Fernsehheft &amp; Mobilestars
+              &copy; 2026 Lux Launcher &amp; Lux Client · Fernsehheft &amp; Mobilestars
             </p>
             <p className="text-xs text-white/15">
               Not an official Minecraft product. Not affiliated with Mojang or Microsoft.

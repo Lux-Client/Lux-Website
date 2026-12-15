@@ -262,6 +262,7 @@ app.post('/api/login', (req, res) => {
 // ─── News API ────────────────────────────────────────────────────────────────
 
 app.get('/api/news', (_, res) => res.json(readJson('news.json', [])));
+app.get('/api/lux-mod/downloads', require('./luxModDownloads').createLuxModDownloadsHandler());
 app.post('/api/news', (req, res) => {
     const { news } = req.body;
     writeJson('news.json', news || []);

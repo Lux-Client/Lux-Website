@@ -3,7 +3,7 @@
 //
 // Environment:
 //   RESEND_API_KEY         API key from resend.com -> API Keys (required to send anything)
-//   RESEND_FROM            Sender, e.g. "Lux Client <noreply@pluginhub.de>" (domain must be verified in Resend)
+//   RESEND_FROM            Sender, e.g. "Lux <noreply@pluginhub.de>" (domain must be verified in Resend)
 //   EMAIL_DAILY_LIMIT      Emails per day before we stop sending (default 100, Resend free tier)
 //   EMAIL_MONTHLY_LIMIT    Emails per month before we stop sending (default 3000, Resend free tier)
 //   EMAIL_MONTH_RESET_DAY  Day of the month the monthly quota resets (default 1)
@@ -20,7 +20,7 @@ const pool = require('./database');
 const SITE_URL = (process.env.SITE_URL || 'https://lux.pluginhub.de').replace(/\/+$/, '');
 // SMTP_PASS / SMTP_FROM are the old names from the SMTP setup (a Resend SMTP password is an API key).
 const RESEND_API_KEY = process.env.RESEND_API_KEY || process.env.SMTP_PASS || '';
-const RESEND_FROM = process.env.RESEND_FROM || process.env.SMTP_FROM || 'Lux Client <noreply@pluginhub.de>';
+const RESEND_FROM = process.env.RESEND_FROM || process.env.SMTP_FROM || 'Lux <noreply@pluginhub.de>';
 const DAILY_LIMIT = Math.max(0, Number(process.env.EMAIL_DAILY_LIMIT || 100));
 const MONTHLY_LIMIT = Math.max(0, Number(process.env.EMAIL_MONTHLY_LIMIT || 3000));
 const MONTH_RESET_DAY = Math.min(28, Math.max(1, Number(process.env.EMAIL_MONTH_RESET_DAY || 1)));
@@ -325,10 +325,10 @@ function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const layout = (title, bodyHtml, footer = "You're receiving this because of activity on your Lux Client account.") => `
+const layout = (title, bodyHtml, footer = "You're receiving this because of activity on your Lux account.") => `
     <div style="font-family: -apple-system, Segoe UI, Roboto, sans-serif; background: #0a0a0a; padding: 32px 16px;">
         <div style="max-width: 480px; margin: 0 auto; background: #0f0f0f; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 32px;">
-            <p style="color: #e27602; font-weight: 800; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; margin: 0 0 16px;">Lux Client</p>
+            <p style="color: #e27602; font-weight: 800; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; margin: 0 0 16px;">Lux</p>
             <h1 style="color: #fff; font-size: 20px; margin: 0 0 16px;">${title}</h1>
             <div style="color: #ccc; font-size: 14px; line-height: 1.6;">${bodyHtml}</div>
             <p style="color: #666; font-size: 11px; margin-top: 32px;">${footer}</p>
@@ -350,7 +350,7 @@ function sendVerificationEmail({ to, username, token }) {
             <p>Hi <strong>${escapeHtml(username)}</strong>, thanks for creating a Lux account. Confirm your email address to finish signing up.</p>
             ${button(link, 'Confirm email')}
             <p style="color: #888; font-size: 12px;">The link is valid for 24 hours. If you didn't sign up, you can ignore this email.</p>
-        `, 'You received this because someone signed up for Lux Client with this address.'),
+        `, 'You received this because someone signed up for a Lux account with this address.'),
         text: `Hi ${username}, confirm your Lux account: ${link}\nThe link is valid for 24 hours. If you didn't sign up, ignore this email.`,
     });
 }

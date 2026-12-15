@@ -1,7 +1,7 @@
 import PageShell from '../components/PageShell'
 import MarkdownContent from '../components/MarkdownContent'
 
-const content = `Lux Client only uses anonymous operational statistics. No personal browsing profile is created.
+const content = `Lux Launcher only uses anonymous operational statistics. No personal browsing profile is created.
 
 ## Launcher information
 
@@ -36,7 +36,7 @@ Website-created codes expire after **5 days**. Launcher account codes expire aft
 
 ## Opting out
 
-In the Lux Client desktop app, go to **Settings → Privacy** and turn off **"Share anonymous usage data"**. This immediately stops the launcher from sending session data (whether you're playing) and download tracking — no restart required. Functional modpack-code data is retained only when you actively create or use share codes, independent of this setting.`
+In the Lux Launcher, go to **Settings → Privacy** and turn off **"Share anonymous usage data"**. This immediately stops the launcher from sending session data (whether you're playing) and download tracking — no restart required. Functional modpack-code data is retained only when you actively create or use share codes, independent of this setting.`
 
 export default function AnalyticsOptOut() {
   return (

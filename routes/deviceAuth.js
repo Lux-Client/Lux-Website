@@ -306,7 +306,7 @@ router.post('/api/auth/device/token', tokenLimiter, async (req, res) => {
         }
 
         const refresh = issueRefreshToken();
-        const resolvedName = cleanDeviceName(deviceName) || row.device_name || 'Lux Client';
+        const resolvedName = cleanDeviceName(deviceName) || row.device_name || 'Lux Launcher';
         const ip = clientIp(req);
         let generation;
 
@@ -364,7 +364,7 @@ async function invalidateDeviceChain(deviceId, userId) {
     try {
         await pool.query(
             'INSERT INTO notifications (user_id, message, type) VALUES (?, ?, ?)',
-            [userId, 'A Lux Client device was signed out automatically because an old session token was reused. If this was not you, please review your devices.', 'warning']
+            [userId, 'A Lux Launcher device was signed out automatically because an old session token was reused. If this was not you, please review your devices.', 'warning']
         );
     } catch (err) {
         console.error('[LuxCloud] Could not create reuse notification:', err.message);

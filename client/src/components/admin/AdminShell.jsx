@@ -47,7 +47,7 @@ function SidebarBody({ groups, active, onSelect, role, passwordVerified, onForge
       <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-white/[0.06] px-5">
         <img src="/resources/lux_icon.png?v=3" alt="" className="h-7 w-7 object-contain" />
         <div className="min-w-0 leading-tight">
-          <p className="truncate text-[13px] font-extrabold tracking-tight text-white">Lux Client</p>
+          <p className="truncate text-[13px] font-extrabold tracking-tight text-white">Lux</p>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary">Admin</p>
         </div>
       </div>

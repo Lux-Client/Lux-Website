@@ -136,7 +136,7 @@ export default function Hero({ onDownload, version = null }) {
               <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0e0e0e] shadow-[0_40px_120px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.05)]">
                 <LauncherShot
                   name="launcher-home"
-                  alt="The Lux Client home screen with recently played instances, mod of the day and featured modpacks"
+                  alt="The Lux Launcher home screen with recently played instances, mod of the day and featured modpacks"
                   priority
                 />
               </div>

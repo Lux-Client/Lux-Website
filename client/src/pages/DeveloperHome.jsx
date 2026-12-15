@@ -386,8 +386,8 @@ export default function DeveloperHome() {
 
 function NewProjectModal({ isOpen, onClose }) {
   const options = [
-    { to: '/developer/projects/new/extension', icon: Puzzle,  title: 'Extension', hint: 'Adds new functionality to Lux Client' },
-    { to: '/developer/projects/new/theme',     icon: Palette, title: 'Theme',     hint: 'Customizes the look and feel of Lux Client' },
+    { to: '/developer/projects/new/extension', icon: Puzzle,  title: 'Extension', hint: 'Adds new functionality to the Lux Launcher' },
+    { to: '/developer/projects/new/theme',     icon: Palette, title: 'Theme',     hint: 'Customizes the look and feel of the Lux Launcher' },
   ]
   return (
     <AnimatePresence>

@@ -230,7 +230,7 @@ export default function ExtensionDetail() {
                       <p className="w-full text-sm text-gray-400 mt-1">
                         Nothing happened?{' '}
                         <a href="https://lux.pluginhub.de" className="text-primary underline underline-offset-2 hover:text-primary-dark">
-                          Make sure Lux Client is installed
+                          Make sure the Lux Launcher is installed
                         </a>{' '}
                         and running, then try again.
                       </p>

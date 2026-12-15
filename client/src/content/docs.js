@@ -2,7 +2,9 @@ export const launcherSections = [
   {
     id: 'overview',
     title: 'Overview',
-    content: `Lux Client is a free Minecraft launcher for Windows, macOS and Linux, with its own Fabric mod for in-game cosmetics.
+    content: `The Lux Launcher is a free Minecraft launcher for Windows, macOS and Linux. **Lux Client** is our own Fabric mod that you play through the launcher's Client tab, or install into any Fabric instance yourself.
+
+> The names were split in December 2026: the desktop app is now the **Lux Launcher**, and **Lux Client** only means the Minecraft mod.
 
 ### What you can do
 
@@ -13,7 +15,7 @@ export const launcherSections = [
 - **Servers**: create, start and watch Paper, Purpur, Fabric and other servers with a live console.
 - **Skins** with a 3D preview and a skin editor.
 - **Themes and extensions** from the marketplace, plus 15 languages.
-- **The Lux Client mod** for capes, wings, name styles and the cosmetics shop in game.
+- **The Lux Client mod** with modules, capes, wings, name styles and the cosmetics shop in game (see [Lux Client Mod](#lux-mod)).
 
 Most of this works without any account. A free [Lux Account](#lux-account) is only needed for Lux Cloud, cosmetics, capes and publishing extensions.`,
   },
@@ -100,7 +102,7 @@ You can add several accounts and switch between them in the same menu.`,
 
 Click **New Instance** in the library and choose:
 
-- **Manual Setup**: pick a Minecraft version and a loader (Vanilla, Fabric, Forge, NeoForge or Quilt). On supported Fabric versions you can choose between a **Standalone Instance** and **With Lux Client** (see [Lux Client Mod](#lux-mod)).
+- **Manual Setup**: pick a Minecraft version and a loader (Vanilla, Fabric, Forge, NeoForge or Quilt). Instances you create here are plain, without the Lux Client mod. To play with Lux Client, use the **Client** tab (see [Lux Client Mod](#lux-mod)).
 - **Import from File**: a modpack file, for example a \`.mrpack\` from Modrinth or a CurseForge zip.
 - **Import from Code**: an 8-character [modpack code](#modpack-codes) from a friend.
 
@@ -138,19 +140,17 @@ Codes expire after a few days. Create a new one if your friend needs it later.`,
   {
     id: 'lux-mod',
     title: 'Lux Client Mod',
-    content: `The Lux Client mod is a Fabric mod that brings Lux into the game: capes, wings, shields, name styles, the cosmetics shop, Lux friends and an in-game menu (Right Shift).
+    content: `Lux Client is a Fabric mod that brings Lux into the game: capes, wings, shields, name styles, the cosmetics shop, Lux friends and an in-game menu (Right Shift).
 
 ### Supported versions
 
-Fabric on Minecraft **1.20.1, 1.21.1, 1.21.8, 1.21.11, 26.1, 26.2 and 26.3**.
+Fabric on Minecraft **1.20.1, 1.21.1, 1.21.8, 1.21.11, 26.1, 26.2 and 26.3**. The current list is always on the [Lux Client page](/client).
 
 ### Installing it
 
-- When you create a Fabric instance on a supported version, choose **With Lux Client**. The mod is then part of the instance and kept up to date.
-- For an existing instance, use the **Lux Client** button in the library and pick the instance, or click **Install Lux Client** on the banner that appears for matching instances.
+- **In the Lux Launcher**: open the **Client** tab, pick a version and press Play. The mod comes included and is kept up to date. Instances you create yourself do not get the mod.
+- **By hand, in any launcher**: download the jar for your Minecraft version on the [Lux Client page](/client), install the Fabric Loader and Fabric API, and put the jar into the instance's \`mods\` folder. Updates are manual this way.
 - After installing, restart the game.
-
-The jar files are also published on GitHub if you want to install the mod into another launcher by hand.
 
 ### Cosmetics
 
@@ -159,7 +159,7 @@ Cosmetics are bought with Lux Credits in the shop and are tied to your Minecraft
   {
     id: 'cloud-sync',
     title: 'Cloud Sync',
-    content: `Cloud Sync lets an instance follow you between PCs. It needs a **Lux Account**, which is optional — Lux Client works fully without one.
+    content: `Cloud Sync lets an instance follow you between PCs. It needs a **Lux Account**, which is optional — the Lux Launcher works fully without one.
 
 ### How it works
 
@@ -254,7 +254,7 @@ Ask in the [Discord](https://pluginhub.de/discord.html) or open an issue on [Git
   {
     id: 'faq',
     title: 'FAQ',
-    content: `### Is Lux Client free?
+    content: `### Are Lux Launcher and Lux Client free?
 
 Yes, the launcher and the mod are free. Lux Credits for cosmetics are optional.
 
@@ -277,7 +277,7 @@ Yes. Lux shows their instances in its library and can convert them to Lux instan
   {
     id: 'credits',
     title: 'Credits',
-    content: `Lux Client is maintained by a small community-focused team.
+    content: `Lux is maintained by a small community-focused team.
 
 - **Fernsehheft**
 - **Mobilestars**
@@ -288,12 +288,14 @@ Thanks to everyone who translates, reports bugs and builds themes and extensions
   {
     id: 'downloads',
     title: 'Downloads',
-    content: `Get the latest launcher with the **Download** button at the top of this page, or from the [GitHub releases](https://github.com/Lux-Client/Lux-Client/releases). Windows, macOS and Linux builds are published with every release, and the launcher keeps itself up to date after that.`,
+    content: `Get the latest launcher with the **Download** button at the top of this page, or from the [GitHub releases](https://github.com/Lux-Client/Lux-Client/releases). Windows, macOS and Linux builds are published with every release, and the launcher keeps itself up to date after that.
+
+The Lux Client mod on its own (a Fabric jar for your Minecraft version) is on the [Lux Client page](/client).`,
   },
   {
     id: 'addons',
     title: 'Addons',
-    content: `Lux Client supports **themes** and **extensions** made by the community.
+    content: `The Lux Launcher supports **themes** and **extensions** made by the community.
 
 - Browse the [Extension Store](/extensions) or the theme marketplace inside the launcher.
 - Want to build your own? Read the [Extension Development Guide](/docs/extension).
@@ -347,7 +349,7 @@ Both **manifest.json** and **main.js** are required.`,
   {
     id: 'manifest',
     title: 'manifest.json',
-    content: `The manifest defines how Lux Client discovers and labels your extension.
+    content: `The manifest defines how the Lux Launcher discovers and labels your extension.
 
 \`\`\`json
 {

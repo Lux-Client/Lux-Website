@@ -9,7 +9,7 @@ const TABS = [
     label: 'Home',
     icon: Home,
     shot: 'launcher-home',
-    alt: 'Lux Client home screen showing the last played instance, mod of the day and featured modpacks',
+    alt: 'Lux Launcher home screen showing the last played instance, mod of the day and featured modpacks',
     desc: 'Jump straight back into your last instance, discover the mod of the day and browse featured modpacks.',
   },
   {
@@ -17,7 +17,7 @@ const TABS = [
     label: 'Browse Content',
     icon: Search,
     shot: 'launcher-browse',
-    alt: 'Lux Client content browser listing mods from Modrinth with one-click install buttons',
+    alt: 'Lux Launcher content browser listing mods from Modrinth with one-click install buttons',
     desc: 'Install mods, resource packs, modpacks and shaders from Modrinth and CurseForge without leaving the launcher.',
   },
   {
@@ -25,7 +25,7 @@ const TABS = [
     label: 'Appearance',
     icon: Palette,
     shot: 'launcher-appearance',
-    alt: 'Lux Client appearance editor with colour pickers, theme presets and a live preview',
+    alt: 'Lux Launcher appearance editor with colour pickers, theme presets and a live preview',
     desc: 'Recolour every surface, import themes and watch the live preview update while you edit.',
   },
   {
@@ -33,7 +33,7 @@ const TABS = [
     label: 'Servers',
     icon: Server,
     shot: 'launcher-server',
-    alt: 'Lux Client server dashboard with live console output, player count, CPU and memory usage',
+    alt: 'Lux Launcher server dashboard with live console output, player count, CPU and memory usage',
     desc: 'Run your own servers from the launcher: live console, player list, properties and config files included.',
   },
 ]

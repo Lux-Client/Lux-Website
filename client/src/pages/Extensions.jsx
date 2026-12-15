@@ -157,7 +157,7 @@ export default function Extensions() {
               Extensions &amp; Themes
             </h1>
             <p className="mt-3 max-w-2xl text-base text-white/40">
-              Browse community-built extensions and themes for Lux Client. Install them directly from the launcher.
+              Browse community-built extensions and themes for the Lux Launcher. Install them directly from the launcher.
             </p>
 
             {/* Controls */}

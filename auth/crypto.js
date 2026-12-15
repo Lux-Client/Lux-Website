@@ -140,7 +140,7 @@ function verifyTotp(secret, code, { lastStep = null, timeMs = Date.now() } = {})
     return null;
 }
 
-function totpUri({ secret, account, issuer = 'Lux Client' }) {
+function totpUri({ secret, account, issuer = 'Lux' }) {
     const label = encodeURIComponent(`${issuer}:${account}`);
     return `otpauth://totp/${label}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }

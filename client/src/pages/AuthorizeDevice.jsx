@@ -23,7 +23,7 @@ export default function AuthorizeDevice() {
 
   const codeChallenge = params.get('code_challenge') || ''
   const state = params.get('state') || ''
-  const deviceName = params.get('device_name') || 'Lux Client'
+  const deviceName = params.get('device_name') || 'Lux Launcher'
   const platform = params.get('platform') || ''
 
   const platformLabel = useMemo(() => PLATFORM_LABELS[platform] || null, [platform])
@@ -90,12 +90,12 @@ export default function AuthorizeDevice() {
 
           {!requestLooksValid ? (
             <p className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">
-              This authorization link is incomplete or expired. Start the sign-in again from the Lux Client.
+              This authorization link is incomplete or expired. Start the sign-in again from the Lux Launcher.
             </p>
           ) : (
             <>
               <p className="mt-4 text-gray-400">
-                The Lux Client on <span className="font-semibold text-white">{deviceName}</span>
+                The Lux Launcher on <span className="font-semibold text-white">{deviceName}</span>
                 {platformLabel ? ` (${platformLabel})` : ''} wants to connect to your Lux account.
               </p>
 
@@ -123,7 +123,7 @@ export default function AuthorizeDevice() {
               </ul>
 
               <p className="mt-6 text-xs text-gray-500">
-                You can sign this device out at any time from your Lux Client settings or your dashboard.
+                You can sign this device out at any time from your Lux Launcher settings or your dashboard.
                 Only authorize a device you are sitting in front of right now.
               </p>
 
@@ -136,7 +136,7 @@ export default function AuthorizeDevice() {
               {status === 'approved' && (
                 <>
                   <p className="mt-6 rounded-2xl border border-emerald-500/20 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-300">
-                    Device authorized. You can close this tab and return to the Lux Client.
+                    Device authorized. You can close this tab and return to the Lux Launcher.
                   </p>
 
                   {manualCode && (

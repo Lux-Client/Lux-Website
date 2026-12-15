@@ -10,7 +10,7 @@ import CloudSection from '../components/CloudSection'
 import CodeUploadsSection from '../components/CodeUploadsSection'
 import useAuth, { fixPath } from '../hooks/useAuth'
 
-/* The account home. Everything that belongs to the person using Lux Client —
+/* The account home. Everything that belongs to the person using Lux —
    their cloud instances, their notifications, their settings. Publishing an
    extension is a different job with different numbers, so that lives on
    /developer/home and is reached from the card below. */
@@ -171,7 +171,7 @@ export default function Dashboard() {
                       {projectCount === null
                         ? 'Publish extensions and themes, and track their downloads.'
                         : projectCount === 0
-                          ? 'Publish your first extension or theme for Lux Client.'
+                          ? 'Publish your first extension or theme for the Lux Launcher.'
                           : `${projectCount} project${projectCount === 1 ? '' : 's'} · downloads, review status and uploads.`}
                     </p>
                   </div>

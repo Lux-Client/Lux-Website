@@ -3,7 +3,7 @@ import MarkdownContent from '../components/MarkdownContent'
 
 const content = `## 1. Introduction
 
-The operator of this website and Lux Client treats personal data protection seriously. This page explains which data may be processed, why it is processed, and which rights users have under the GDPR.
+The operator of this website, the Lux Launcher and the Lux Client mod treats personal data protection seriously. This page explains which data may be processed, why it is processed, and which rights users have under the GDPR.
 
 ## 2. Controller
 
@@ -21,11 +21,11 @@ This information is not merged with other datasets and is processed on the basis
 
 ## 4. Analysis Tools
 
-We use anonymized statistics to understand how Lux Client is used and to improve reliability. No personal usage profiles are created.
+We use anonymized statistics to understand how the Lux Launcher is used and to improve reliability. No personal usage profiles are created.
 
 You can review the tracking scope on the **Opt-Out** page.
 
-## 5. Lux Client Launcher
+## 5. Lux Launcher
 
 The launcher communicates with third-party services such as:
 
@@ -33,11 +33,11 @@ The launcher communicates with third-party services such as:
 - **Modrinth** for searching and downloading mods
 - **Crafatar** for rendering skins and avatars
 
-Lux Client itself does not store Microsoft passwords; authentication uses the providers' secure OAuth flows.
+The Lux Launcher itself does not store Microsoft passwords; authentication uses the providers' secure OAuth flows.
 
 ## 6. Lux Account
 
-A Lux Account is **optional**. Lux Client is fully usable without one — you can install, manage and play instances with a Microsoft account alone. Everything in this section only applies if you choose to sign in with a Lux Account.
+A Lux Account is **optional**. The Lux Launcher is fully usable without one — you can install, manage and play instances with a Microsoft account alone. Everything in this section only applies if you choose to sign in with a Lux Account.
 
 You can create a Lux Account in two ways:
 
@@ -58,7 +58,7 @@ Processing is based on the performance of a contract under Art. 6 para. 1 lit. b
 
 ### Devices
 
-When you connect Lux Client to your Lux Account, we store one record per device: a randomly generated device id, the device name shown in the launcher, the operating system family, the app version, the time it was last seen, and the IP address of the last request.
+When you connect the Lux Launcher to your Lux Account, we store one record per device: a randomly generated device id, the device name shown in the launcher, the operating system family, the app version, the time it was last seen, and the IP address of the last request.
 
 You can see all connected devices and disconnect any of them individually — in the launcher under **Settings → Lux Account**, or on this website. Disconnecting a device invalidates its access immediately.
 

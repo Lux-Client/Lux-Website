@@ -100,7 +100,7 @@ function webauthnConfig() {
     if (process.env.NODE_ENV !== 'production') {
         origins.push('http://localhost:5173', 'http://localhost:3001', 'http://localhost:3000');
     }
-    return { rpID, rpName: 'Lux Client', origins };
+    return { rpID, rpName: 'Lux', origins };
 }
 
 // limitScale only exists for tests (more attempts per window).

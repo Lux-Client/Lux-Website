@@ -1822,6 +1822,9 @@ app.get('/api/releases', async (req, res) => {
     }
 });
 
+// Lux Client mod jars (public releases of Lux-Client/Lux-Mod) for the download picker.
+app.get('/api/lux-mod/downloads', require('./luxModDownloads').createLuxModDownloadsHandler());
+
 // Lux Cloud can be switched off entirely. A missing or weak signing secret disables it
 // as well -- it must never take the rest of the site down with it, because the
 // marketplace, the news and the admin panel do not depend on any of this.
@@ -2009,8 +2012,8 @@ app.get('/extensions/:identifier', async (req, res, next) => {
         if (rows.length === 0) return next();
 
         const ext = rows[0];
-        const title = `${ext.name} — Lux Client Marketplace`;
-        const description = (ext.summary || ext.description || 'Discover this project on the Lux Client marketplace.').slice(0, 200);
+        const title = `${ext.name} — Lux Launcher Marketplace`;
+        const description = (ext.summary || ext.description || 'Discover this project on the Lux Launcher marketplace.').slice(0, 200);
         const image = ext.banner_path
             ? `https://lux.pluginhub.de/uploads/${String(ext.banner_path).replace(/^\/?uploads\//, '')}`
             : 'https://lux.pluginhub.de/resources/lux_icon.png';
@@ -2046,7 +2049,7 @@ app.get('/code/:code', (req, res, next) => {
         if (!preview) return next();
 
         const contentCount = preview.mods.length + preview.resourcePacks.length + preview.shaders.length;
-        const title = `${preview.name} — Lux Client Modpack`;
+        const title = `${preview.name} — Lux Launcher Modpack`;
         const parts = [
             [preview.loader, preview.version].filter(Boolean).join(' '),
             `${preview.mods.length} mods`,
@@ -2054,8 +2057,8 @@ app.get('/code/:code', (req, res, next) => {
             `${preview.shaders.length} shaders`
         ].filter(Boolean);
         const description = contentCount > 0
-            ? `${parts.join(' · ')}. Preview everything inside and install it with one click in Lux Client.`
-            : 'Preview this shared modpack and install it with one click in Lux Client.';
+            ? `${parts.join(' · ')}. Preview everything inside and install it with one click in the Lux Launcher.`
+            : 'Preview this shared modpack and install it with one click in the Lux Launcher.';
         const url = `https://lux.pluginhub.de/code/${encodeURIComponent(preview.code)}`;
 
         const html = template

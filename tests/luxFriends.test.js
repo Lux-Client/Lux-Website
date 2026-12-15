@@ -84,17 +84,77 @@ async function main() {
         const a = await api(alice, 'GET', '/friends');
         const b = a.body.friends.find((f) => f.name === 'Bob');
         assert.strictEqual(b.online, true);
-        assert.deepStrictEqual(b.activity, { kind: 'server', version: '1.21.11', server: 'Hypixel', address: 'mc.hypixel.net' });
+        assert.deepStrictEqual(b.activity, {
+            kind: 'server', version: '1.21.11', server: 'Hypixel', private: false, address: 'mc.hypixel.net', icon: '/api/lux/servers/icon/hypixel.net',
+        });
         // a private server (no shared name) keeps its address hidden
         await api(bob, 'POST', '/friends/poll', { kind: 'server', version: '1.21.11', server: null, address: '10.0.0.5', since: 0 });
         const hidden = (await api(alice, 'GET', '/friends')).body.friends.find((f) => f.name === 'Bob');
         assert.ok(!('address' in hidden.activity), 'a private address is not shown to friends');
+        assert.strictEqual(hidden.activity.private, true);
+        assert.strictEqual(hidden.activity.server, null);
         await api(bob, 'POST', '/friends/poll', { kind: 'server', version: '1.21.11', server: 'Hypixel', address: 'mc.hypixel.net', since: 0 });
         const c = a.body.friends.find((f) => f.name === 'Carol');
         assert.strictEqual(c.online, false);
         // Dave is no friend and cannot read chats
         const no = await api(dave, 'GET', `/friends/messages/${BOB}`);
         assert.strictEqual(no.status, 403);
+    });
+
+    await test('server sharing: domains shown by default, raw IPs private, setting off keeps only big servers', async () => {
+        const bobOf = async () => (await api(alice, 'GET', '/friends')).body.friends.find((f) => f.name === 'Bob').activity;
+        const settings = await api(bob, 'GET', '/friends/settings');
+        assert.deepStrictEqual(settings.body, { shareServer: true }, 'sharing is on by default');
+        // an old mod sends no name for unknown servers - the server decides from the address
+        let poll = await api(bob, 'POST', '/friends/poll', { kind: 'server', version: '1.21.11', server: null, address: 'Play.Example.net:25565', since: 0 });
+        assert.strictEqual(poll.body.shareServer, true);
+        let act = await bobOf();
+        assert.strictEqual(act.server, 'play.example.net');
+        assert.strictEqual(act.address, 'play.example.net');
+        assert.strictEqual(act.icon, '/api/lux/servers/icon/play.example.net');
+        // other port stays in the address
+        await api(bob, 'POST', '/friends/poll', { kind: 'server', address: 'play.example.net:25570', since: 0 });
+        assert.strictEqual((await bobOf()).address, 'play.example.net:25570');
+        // raw IPs and LAN names are always private, even when sharing is on
+        for (const address of ['203.0.113.7', '203.0.113.7:25570', '[2001:db8::1]:25565', 'localhost', 'minecraft', 'srv.fritz.box.local']) {
+            await api(bob, 'POST', '/friends/poll', { kind: 'server', server: address, address, since: 0 });
+            act = await bobOf();
+            assert.strictEqual(act.private, true, address);
+            assert.strictEqual(act.server, null, address);
+            assert.ok(!('address' in act), address);
+        }
+        // hosting services for private servers are not big servers
+        await api(bob, 'POST', '/friends/poll', { kind: 'server', address: 'bobsworld.aternos.me', since: 0 });
+        assert.strictEqual((await bobOf()).server, 'bobsworld.aternos.me');
+        // turn sharing off in the launcher: domains become private, big servers stay
+        const off = await api(bob, 'POST', '/friends/settings', { shareServer: false });
+        assert.deepStrictEqual(off.body, { shareServer: false });
+        act = await bobOf();
+        assert.strictEqual(act.private, true, 'applies right away');
+        poll = await api(bob, 'POST', '/friends/poll', { kind: 'server', server: 'play.example.net', address: 'play.example.net', since: 0 });
+        assert.strictEqual(poll.body.shareServer, false, 'the mod learns the launcher setting');
+        assert.strictEqual((await bobOf()).private, true, 'a name sent by the mod is ignored');
+        for (const [address, name] of [['donutsmp.net', 'DonutSMP'], ['play.hugosmp.net', 'HugoSMP'], ['play.mccisland.net', 'MCC Island'], ['GommeHD.net', 'GommeHD'], ['hypixel.net', 'Hypixel']]) {
+            await api(bob, 'POST', '/friends/poll', { kind: 'server', address, since: 0 });
+            act = await bobOf();
+            assert.strictEqual(act.server, name, address);
+            assert.strictEqual(act.private, false, address);
+        }
+        // the mod toggles it back on in the game
+        poll = await api(bob, 'POST', '/friends/poll', { kind: 'server', address: 'play.example.net', shareServer: true, since: 0 });
+        assert.strictEqual(poll.body.shareServer, true);
+        assert.strictEqual((await bobOf()).server, 'play.example.net');
+        assert.deepStrictEqual((await api(bob, 'GET', '/friends/settings')).body, { shareServer: true });
+        assert.strictEqual((await api(bob, 'GET', '/friends')).body.settings.shareServer, true);
+        const bad = await api(bob, 'POST', '/friends/settings', { shareServer: 'yes' });
+        assert.strictEqual(bad.status, 400);
+        // the profile shows the same
+        const prof = await api(alice, 'GET', `/friends/profile/${BOB}`);
+        assert.strictEqual(prof.body.activity.server, 'play.example.net');
+        // icons only for big servers or hosts someone shares right now
+        const unknownIcon = await h.request({ method: 'GET', url: '/api/lux/servers/icon/internal.example.org' });
+        assert.strictEqual(unknownIcon.status, 404);
+        await api(bob, 'POST', '/friends/poll', { kind: 'server', server: 'Hypixel', address: 'mc.hypixel.net', since: 0 });
     });
 
     await test('messages: only between friends, unread counts, delivered by the heartbeat', async () => {

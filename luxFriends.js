@@ -13,7 +13,11 @@
      with the message. The server never keeps or serves the uploaded bytes: it checks the magic
      bytes (PNG, JPEG, WebP only), lets sharp/libvips decode them with a pixel limit, and stores a
      fresh WebP (full size + thumbnail) without any metadata. Pictures are only served to the
-     two players of the chat, as image/webp with nosniff and a sandbox CSP. */
+     two players of the chat, as image/webp with nosniff and a sandbox CSP.
+   - Which server a friend is on (luxServers.js): big public servers always by name + icon; other
+     servers only if the player shares them (account setting share_server, default on) and joined
+     by a domain. Raw IPs always show as "on a private server". The server decides this from the
+     real address, so old mods follow the same rules. */
 
 const crypto = require('crypto');
 const express = require('express');
@@ -21,6 +25,7 @@ const sharp = require('sharp');
 const { rateLimit } = require('express-rate-limit');
 const pool = require('./database');
 const { getStorage } = require('./storage');
+const servers = require('./luxServers');
 
 const ONLINE_MS = 45 * 1000;
 // Friend cap (both sides). 200 keeps lists and the online poll cheap; change it here.
@@ -161,6 +166,14 @@ async function createFriendTables(connection) {
     `);
     await connection.query('CREATE INDEX IF NOT EXISTS idx_lux_chat_images_owner ON lux_chat_images(owner_uuid, created_at)');
     // Banned from friends, chat and invites (by an admin).
+    // Per-account friends settings (shared by mod and launcher).
+    await connection.query(`
+        CREATE TABLE IF NOT EXISTS lux_friend_settings (
+            uuid VARCHAR(32) PRIMARY KEY,
+            share_server BOOLEAN NOT NULL DEFAULT TRUE,
+            updated_at BIGINT NOT NULL DEFAULT 0
+        )
+    `);
     await connection.query(`
         CREATE TABLE IF NOT EXISTS lux_social_bans (
             uuid VARCHAR(32) PRIMARY KEY,
@@ -180,6 +193,9 @@ function attachFriends(router, ctx) {
 
     /** uuid -> { kind, version, server, address, at } */
     const presence = new Map();
+    /** uuid -> { share, until } */
+    const settingsCache = new Map();
+    const serverIcon = servers.iconCache();
     /** social ban cache: uuid -> { banned, until } */
     const banCache = new Map();
 
@@ -254,12 +270,48 @@ function attachFriends(router, ctx) {
         return p;
     }
 
+    async function settingsOf(uuid) {
+        const c = settingsCache.get(uuid);
+        if (c && c.until > now()) return c.settings;
+        const [rows] = await pool.query('SELECT share_server FROM lux_friend_settings WHERE uuid = ?', [uuid]);
+        const settings = { shareServer: rows[0] ? !!rows[0].share_server : true };
+        if (settingsCache.size > 20000) settingsCache.clear();
+        settingsCache.set(uuid, { settings, until: now() + 60000 });
+        return settings;
+    }
+
+    async function saveSettings(uuid, patch) {
+        const cur = await settingsOf(uuid);
+        const next = { ...cur };
+        if (typeof patch.shareServer === 'boolean') next.shareServer = patch.shareServer;
+        await pool.query(
+            `INSERT INTO lux_friend_settings (uuid, share_server, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT (uuid) DO UPDATE SET share_server = EXCLUDED.share_server, updated_at = EXCLUDED.updated_at RETURNING uuid`,
+            [uuid, next.shareServer, now()]
+        );
+        settingsCache.set(uuid, { settings: next, until: now() + 60000 });
+        // Takes effect right away for what friends see.
+        const p = presence.get(uuid);
+        if (p && p.kind === 'server') Object.assign(p, visibleServer(p.address, next.shareServer));
+        return next;
+    }
+
+    /** What friends may see of an address: { server, publicAddress, icon } (all null = private). */
+    function visibleServer(address, share) {
+        const v = servers.publicServer(address, share);
+        if (v.private) return { server: null, publicAddress: null, icon: null };
+        return { server: v.server, publicAddress: v.address, icon: v.icon };
+    }
+
     function activity(p) {
         if (!p) return null;
-        const out = { kind: p.kind, version: p.version, server: p.server };
-        // The mod only sends a server name for known public servers or when the player
-        // allowed sharing the address; only then may the launcher offer "Join".
-        if (p.kind === 'server' && p.server && p.address) out.address = p.address;
+        const out = { kind: p.kind, version: p.version, server: p.kind === 'server' ? p.server : null };
+        if (p.kind === 'server') {
+            out.private = !p.server;
+            // Only for servers friends may see; only then the launcher offers "Join".
+            if (p.server && p.publicAddress) out.address = p.publicAddress;
+            if (p.icon) out.icon = `/api/lux/servers/icon/${encodeURIComponent(p.icon)}`;
+        }
         return out;
     }
 
@@ -402,7 +454,62 @@ function attachFriends(router, ctx) {
         const p = await requireMod(req);
         const ban = await banOf(p.uuid);
         if (ban) return res.json({ banned: true, reason: ban.reason, limit: MAX_FRIENDS, friends: [], incoming: [], outgoing: [], blocked: [] });
-        res.json({ banned: false, limit: MAX_FRIENDS, maxImages: MAX_IMAGES_PER_MESSAGE, friends: await friendList(p.uuid), ...(await requestLists(p.uuid)) });
+        res.json({
+            banned: false,
+            limit: MAX_FRIENDS,
+            maxImages: MAX_IMAGES_PER_MESSAGE,
+            settings: await settingsOf(p.uuid),
+            friends: await friendList(p.uuid),
+            ...(await requestLists(p.uuid)),
+        });
+    }));
+
+    // ------------------------------------------------------------------ settings + server icons
+
+    router.get('/friends/settings', wrap(async (req, res) => {
+        const p = await requireMod(req);
+        res.json(await settingsOf(p.uuid));
+    }));
+
+    router.post('/friends/settings', actionLimiter, wrap(async (req, res) => {
+        const p = await requireMod(req);
+        const b = req.body || {};
+        if (b.shareServer !== undefined && typeof b.shareServer !== 'boolean') throw new HttpError(400, 'shareServer must be true or false.');
+        res.json(await saveSettings(p.uuid, b));
+    }));
+
+    const iconLimiter = limiter(120);
+    /**
+     * Server icon (64x64 PNG) for a big public server or a server someone is sharing right now.
+     * Public (an <img> cannot send a token), but limited to those hosts, so it cannot be used to
+     * make this server ping arbitrary addresses.
+     */
+    router.get('/servers/icon/:host', iconLimiter, wrap(async (req, res) => {
+        const key = String(req.params.host || '').toLowerCase().slice(0, 260);
+        let ping = null;
+        const known = servers.KNOWN_BY_DOMAIN.get(key);
+        if (known) {
+            ping = known.ping;
+        } else {
+            const cutoff = now() - ONLINE_MS;
+            for (const p of presence.values()) {
+                if (p.icon === key && p.server && p.at >= cutoff) {
+                    ping = key;
+                    break;
+                }
+            }
+        }
+        if (!ping) throw new HttpError(404, 'Unknown server.');
+        const png = await serverIcon(key, ping);
+        if (!png) throw new HttpError(404, 'This server has no icon.');
+        res.set({
+            'Content-Type': 'image/png',
+            'Cache-Control': 'public, max-age=21600',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'; sandbox",
+            'Cross-Origin-Resource-Policy': 'cross-origin',
+        });
+        res.send(png);
     }));
 
     /**
@@ -420,10 +527,14 @@ function attachFriends(router, ctx) {
         const address = kind === 'server' ? str(b.address, 100) : null;
         const prev = presence.get(p.uuid);
         const joined = prev && prev.address === address && prev.at >= now() - ONLINE_MS ? prev.joined : now();
+        // Newer mods send the toggle when the player changed it in the game.
+        let settings = typeof b.shareServer === 'boolean' && b.shareServer !== (await settingsOf(p.uuid)).shareServer
+            ? await saveSettings(p.uuid, { shareServer: b.shareServer })
+            : await settingsOf(p.uuid);
         presence.set(p.uuid, {
             kind,
             version: str(b.version, 20),
-            server: kind === 'server' ? str(b.server, 60) : null,
+            ...(kind === 'server' ? visibleServer(address, settings.shareServer) : { server: null, publicAddress: null, icon: null }),
             address,
             joined,
             at: now(),
@@ -445,6 +556,7 @@ function attachFriends(router, ctx) {
             requests: Number(reqCount ? reqCount.n : 0),
             unread: Number(unread ? unread.n : 0),
             lastId: Number((last && last.id) || 0),
+            shareServer: settings.shareServer,
         });
     }));
 

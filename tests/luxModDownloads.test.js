@@ -56,7 +56,7 @@ async function main() {
     const empty = createLuxModDownloadsHandler({ fetchImpl: async () => { throw new Error('offline'); } });
     const r3 = fakeRes();
     await empty({}, r3);
-    check('no cache and GitHub down gives 502 with a link to the releases page', r3.statusCode === 502 && /Lux-Mod\/releases/.test(r3.body.releasesPage), r3);
+    check('no cache and GitHub down gives 502 with a link to the releases page', r3.statusCode === 502 && /Lux-Mod-Releases\/releases/.test(r3.body.releasesPage), r3);
 
     if (failed) { console.error(`${failed} check(s) failed`); process.exit(1); }
     console.log('all luxModDownloads checks passed');

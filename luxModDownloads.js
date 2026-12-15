@@ -1,15 +1,15 @@
 // Lux Client mod jars for the website download picker.
 //
 // The mod itself is closed source; every build is published as a release on the public
-// GitHub repo Lux-Client/Lux-Mod with one jar per Minecraft version, named
+// GitHub repo Lux-Client/Lux-Mod-Releases with one jar per Minecraft version, named
 // Lux-Client-mc<minecraft>-<mod version>.jar. Not every release carries every Minecraft
 // version (hotfixes sometimes ship for a few only), so for each Minecraft version we
 // offer the newest release that actually has a jar for it. The list is read from the
 // releases, never hardcoded, so a new Minecraft version shows up as soon as it is released.
 
-const RELEASES_URL = 'https://api.github.com/repos/Lux-Client/Lux-Mod/releases?per_page=30';
+const RELEASES_URL = 'https://api.github.com/repos/Lux-Client/Lux-Mod-Releases/releases?per_page=30';
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const ALL_RELEASES_PAGE = 'https://github.com/Lux-Client/Lux-Mod/releases';
+const ALL_RELEASES_PAGE = 'https://github.com/Lux-Client/Lux-Mod-Releases/releases';
 
 const JAR_RE = /^Lux-?Client-mc(\d+(?:\.\d+)+)-(.+)\.jar$/i;
 

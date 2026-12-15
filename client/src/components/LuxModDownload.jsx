@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Download, ExternalLink, Loader2, AlertTriangle, Check, Info } from 'lucide-react'
 
 /* Download picker for the Lux Client mod jar. The list of Minecraft versions comes from
-   the public releases of Lux-Client/Lux-Mod (via /api/lux-mod/downloads, cached on the
+   the public releases of Lux-Client/Lux-Mod-Releases (via /api/lux-mod/downloads, cached on the
    server), so new versions show up without touching the website. */
 
 const LOADERS = [
@@ -11,7 +11,7 @@ const LOADERS = [
   { id: 'forge',    label: 'Forge',    supported: false },
 ]
 
-const RELEASES_PAGE = 'https://github.com/Lux-Client/Lux-Mod/releases'
+const RELEASES_PAGE = 'https://github.com/Lux-Client/Lux-Mod-Releases/releases'
 
 let cached = null // one fetch per page load, shared by the page and the download popup
 

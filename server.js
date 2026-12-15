@@ -1822,7 +1822,7 @@ app.get('/api/releases', async (req, res) => {
     }
 });
 
-// Lux Client mod jars (public releases of Lux-Client/Lux-Mod) for the download picker.
+// Lux Client mod jars (public releases of Lux-Client/Lux-Mod-Releases) for the download picker.
 app.get('/api/lux-mod/downloads', require('./luxModDownloads').createLuxModDownloadsHandler());
 
 // Lux Cloud can be switched off entirely. A missing or weak signing secret disables it

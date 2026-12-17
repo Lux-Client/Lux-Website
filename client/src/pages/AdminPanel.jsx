@@ -6,7 +6,7 @@ import {
 import { io } from 'socket.io-client'
 import {
   BarChart2, Cloud as CloudIcon, Code2, Coins, HeartPulse, History, LayoutDashboard, ShoppingBag,
-  Newspaper, RefreshCw, ShieldAlert, ShieldCheck, Users as UsersIcon,
+  Flag, Newspaper, RefreshCw, ShieldAlert, ShieldCheck, Users as UsersIcon,
 } from 'lucide-react'
 
 import AdminShell from '../components/admin/AdminShell'
@@ -22,6 +22,7 @@ import ModerationView from '../components/admin/views/ModerationView'
 import UsersView from '../components/admin/views/UsersView'
 import LuxPlayersView from '../components/admin/views/LuxPlayersView'
 import LuxShopView from '../components/admin/views/LuxShopView'
+import LuxReportsView from '../components/admin/views/LuxReportsView'
 import AuditLogView from '../components/admin/views/AuditLogView'
 import HealthView from '../components/admin/views/HealthView'
 import VirusScanView from '../components/admin/views/VirusScanView'
@@ -48,6 +49,7 @@ const SECTIONS = [
   { id: 'moderation', group: 'Community', label: 'Moderation',    icon: ShieldCheck,     level: 'admin', title: 'Moderation',    description: 'Review submissions and community reports.' },
   { id: 'users',      group: 'Community', label: 'Accounts',      icon: UsersIcon,       level: 'admin', title: 'Accounts',      description: 'Registered users, roles and bans.' },
   { id: 'luxplayers', group: 'Community', label: 'Lux Credits',   icon: Coins,           level: 'admin', title: 'Lux Credits',   description: 'Giveaways, balances and unlocks of Lux Client players.' },
+  { id: 'luxreports', group: 'Community', label: 'Chat reports',  icon: Flag,            level: 'admin', title: 'Chat reports',  description: 'Players reported from the Lux friends chat (mod and launcher), with the chat history.' },
   { id: 'luxshop',    group: 'Community', label: 'Lux Shop',      icon: ShoppingBag,     level: 'admin', title: 'Lux Shop',      description: 'Prices of cosmetics, emotes and name styles - changes reach every Lux Client within seconds.' },
   { id: 'cloud',      group: 'System',    label: 'Lux Cloud',     icon: CloudIcon,       level: 'admin', title: 'Lux Cloud',     description: 'Storage, deduplication, quotas and cleanup jobs.' },
   { id: 'virusscan',  group: 'System',    label: 'Virus check',   icon: ShieldAlert,     level: 'admin', title: 'Virus check',   description: 'Queue of uploaded files in modpack codes, ClamAV status and maintenance.' },
@@ -67,6 +69,7 @@ function AdminPanelInner() {
   const [unlockBusy,       setUnlockBusy]       = useState(false)
   const [sessionChecked,   setSessionChecked]   = useState(false)
   const [socketStatus,     setSocketStatus]     = useState('offline')
+  const [openReports,      setOpenReports]      = useState(0)
 
   const [statsData, setStatsData] = useState(EMPTY_STATS)
   const [liveStats, setLiveStats] = useState({ activeUsers: 0, playingUsers: 0, versions: {}, playingInstances: {} })
@@ -245,7 +248,10 @@ function AdminPanelInner() {
     if (!isSessionAdmin) return
     loadModerationData()
     loadHealthSummary()
-    const id = setInterval(loadHealthSummary, 60000)
+    const loadReports = () => fetch('/api/lux/admin/friend-reports?status=open', { credentials: 'same-origin' })
+      .then(r => (r.ok ? r.json() : null)).then(d => d && setOpenReports(Number(d.open) || 0)).catch(() => {})
+    loadReports()
+    const id = setInterval(() => { loadHealthSummary(); loadReports() }, 60000)
     return () => clearInterval(id)
   }, [isSessionAdmin, loadModerationData, loadHealthSummary])
 
@@ -309,14 +315,14 @@ function AdminPanelInner() {
     const allowed = SECTIONS.filter(s =>
       s.level === 'any' || (s.level === 'tools' ? canTools : isSessionAdmin))
     return allowed.reduce((groups, section) => {
-      const badge = section.id === 'moderation' ? pendingTotal : section.id === 'health' ? health.unseenErrors : 0
+      const badge = section.id === 'moderation' ? pendingTotal : section.id === 'health' ? health.unseenErrors : section.id === 'luxreports' ? openReports : 0
       const existing = groups.find(g => g.label === section.group)
       const item = { id: section.id, label: section.label, icon: section.icon, badge, badgeTone: 'danger' }
       if (existing) existing.items.push(item)
       else groups.push({ label: section.group, items: [item] })
       return groups
     }, [])
-  }, [canTools, isSessionAdmin, pendingTotal, health.unseenErrors])
+  }, [canTools, isSessionAdmin, pendingTotal, health.unseenErrors, openReports])
 
   const section = SECTIONS.find(s => s.id === tab) || SECTIONS[0]
 
@@ -679,6 +685,7 @@ function AdminPanelInner() {
 
       {tab === 'luxplayers' && isSessionAdmin && <LuxPlayersView />}
       {tab === 'luxshop' && isSessionAdmin && <LuxShopView />}
+      {tab === 'luxreports' && isSessionAdmin && <LuxReportsView onCount={setOpenReports} />}
 
       {tab === 'cloud' && isSessionAdmin && <CloudPanel />}
 

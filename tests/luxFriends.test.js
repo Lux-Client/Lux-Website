@@ -104,7 +104,7 @@ async function main() {
     await test('server sharing: domains shown by default, raw IPs private, setting off keeps only big servers', async () => {
         const bobOf = async () => (await api(alice, 'GET', '/friends')).body.friends.find((f) => f.name === 'Bob').activity;
         const settings = await api(bob, 'GET', '/friends/settings');
-        assert.deepStrictEqual(settings.body, { shareServer: true }, 'sharing is on by default');
+        assert.deepStrictEqual(settings.body, { shareServer: true, requests: 'everyone', status: 'online' }, 'sharing is on by default');
         // an old mod sends no name for unknown servers - the server decides from the address
         let poll = await api(bob, 'POST', '/friends/poll', { kind: 'server', version: '1.21.11', server: null, address: 'Play.Example.net:25565', since: 0 });
         assert.strictEqual(poll.body.shareServer, true);
@@ -128,7 +128,7 @@ async function main() {
         assert.strictEqual((await bobOf()).server, 'bobsworld.aternos.me');
         // turn sharing off in the launcher: domains become private, big servers stay
         const off = await api(bob, 'POST', '/friends/settings', { shareServer: false });
-        assert.deepStrictEqual(off.body, { shareServer: false });
+        assert.strictEqual(off.body.shareServer, false);
         act = await bobOf();
         assert.strictEqual(act.private, true, 'applies right away');
         poll = await api(bob, 'POST', '/friends/poll', { kind: 'server', server: 'play.example.net', address: 'play.example.net', since: 0 });
@@ -144,7 +144,7 @@ async function main() {
         poll = await api(bob, 'POST', '/friends/poll', { kind: 'server', address: 'play.example.net', shareServer: true, since: 0 });
         assert.strictEqual(poll.body.shareServer, true);
         assert.strictEqual((await bobOf()).server, 'play.example.net');
-        assert.deepStrictEqual((await api(bob, 'GET', '/friends/settings')).body, { shareServer: true });
+        assert.strictEqual((await api(bob, 'GET', '/friends/settings')).body.shareServer, true);
         assert.strictEqual((await api(bob, 'GET', '/friends')).body.settings.shareServer, true);
         const bad = await api(bob, 'POST', '/friends/settings', { shareServer: 'yes' });
         assert.strictEqual(bad.status, 400);
@@ -387,6 +387,197 @@ async function main() {
         await friendsApi.cleanImages(Date.now());
         const [after] = await h.pool.query('SELECT id FROM lux_chat_images WHERE id = ?', [id]);
         assert.strictEqual(after.length, 0);
+    });
+
+    // ---------------------------------------------------------------- chat extras (Dec 2026)
+
+    /** IMA ADPCM "LUXV" like the mod and launcher write it. */
+    const STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+    const IDX = [-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8];
+    const luxv = (seconds, rate = 16000) => {
+        const n = Math.round(seconds * rate);
+        const out = Buffer.alloc(16 + Math.ceil(n / 2));
+        out.write('LUXV', 0, 'latin1');
+        out[4] = 1;
+        out.writeUInt32LE(rate, 8);
+        out.writeUInt32LE(n, 12);
+        let pred = 0;
+        let index = 0;
+        for (let i = 0; i < n; i++) {
+            const sample = Math.round(Math.sin(i / 8) * 8000 * (i / n));
+            const step = STEPS[index];
+            let diff = sample - pred;
+            let code = 0;
+            if (diff < 0) { code = 8; diff = -diff; }
+            let delta = step >> 3;
+            if (diff >= step) { code |= 4; diff -= step; delta += step; }
+            if (diff >= step >> 1) { code |= 2; diff -= step >> 1; delta += step >> 1; }
+            if (diff >= step >> 2) { code |= 1; delta += step >> 2; }
+            pred += code & 8 ? -delta : delta;
+            pred = Math.max(-32768, Math.min(32767, pred));
+            index = Math.max(0, Math.min(88, index + IDX[code]));
+            out[16 + (i >> 1)] |= i & 1 ? code << 4 : code;
+        }
+        return out;
+    };
+    const uploadVoice = async (token, buf) => {
+        const r = await fetch(`${base()}/friends/voice`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/octet-stream' }, body: buf });
+        return { status: r.status, body: await r.json().catch(() => null) };
+    };
+
+    // Alice and Carol are friends again for the next tests (blocked earlier).
+    await h.pool.query('DELETE FROM lux_blocks WHERE uuid = ? OR blocked_uuid = ?', [ALICE, ALICE]);
+    await h.pool.query('INSERT INTO lux_friends (a_uuid, b_uuid, created_at) VALUES (?, ?, ?) ON CONFLICT (a_uuid, b_uuid) DO NOTHING RETURNING a_uuid', [ALICE < CAROL ? ALICE : CAROL, ALICE < CAROL ? CAROL : ALICE, 1]);
+
+    await test('voice messages: checked, max 5 minutes, only for the chat partners', async () => {
+        const { checkVoice } = require(path.join(__dirname, '..', 'luxFriends.js'));
+        const info = checkVoice(luxv(2));
+        assert.strictEqual(info.ms, 2000);
+        assert.strictEqual(info.wave.length, 40);
+        assert.ok(info.wave.at(-1) > info.wave[0], 'louder towards the end');
+        assert.strictEqual((await uploadVoice(alice, Buffer.from('RIFF0000WAVEfmt nothing here'))).status, 400);
+        const cut = luxv(1).subarray(0, 100);
+        assert.strictEqual((await uploadVoice(alice, cut)).status, 400, 'length must match');
+        const long = luxv(1);
+        long.writeUInt32LE(16000 * 301, 12);
+        assert.strictEqual((await uploadVoice(alice, long)).status, 400, 'over 5 minutes');
+        const up = await uploadVoice(alice, luxv(1.5));
+        assert.strictEqual(up.status, 200, JSON.stringify(up.body));
+        await wait();
+        const mixed = await api(alice, 'POST', `/friends/messages/${BOB}`, { voice: up.body.id, text: 'hi' });
+        assert.strictEqual(mixed.status, 400);
+        const sent = await api(alice, 'POST', `/friends/messages/${BOB}`, { voice: up.body.id });
+        assert.strictEqual(sent.status, 200, JSON.stringify(sent.body));
+        assert.strictEqual(sent.body.message.voice.ms, 1500);
+        assert.strictEqual(sent.body.message.text, '[Voice message]');
+        const get = (token) => fetch(`${base()}/friends/voice/${up.body.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        const forBob = await get(bob);
+        assert.strictEqual(forBob.status, 200);
+        assert.strictEqual(Buffer.from(await forBob.arrayBuffer()).toString('latin1', 0, 4), 'LUXV');
+        assert.strictEqual((await get(dave)).status, 404);
+    });
+
+    await test('edit and delete own messages, the other side sees it in the chat state', async () => {
+        await wait();
+        const first = await api(bob, 'GET', `/friends/chat/${ALICE}?after=0&changes=0`);
+        assert.strictEqual(first.status, 200, JSON.stringify(first.body));
+        const since = first.body.now;
+        const lastId = first.body.messages.at(-1).id;
+        const msg = await api(alice, 'POST', `/friends/messages/${BOB}`, { text: 'helo' });
+        assert.strictEqual(msg.status, 200, JSON.stringify(msg.body));
+        const id = msg.body.message.id;
+        assert.strictEqual((await api(bob, 'POST', `/friends/message/${id}/edit`, { text: 'hacked' })).status, 404, 'only own messages');
+        const ed = await api(alice, 'POST', `/friends/message/${id}/edit`, { text: 'hello' });
+        assert.strictEqual(ed.status, 200, JSON.stringify(ed.body));
+        assert.ok(ed.body.message.edited > 0);
+        assert.strictEqual(ed.body.message.text, 'hello');
+        const st = await api(bob, 'GET', `/friends/chat/${ALICE}?after=${lastId}&changes=${since}`);
+        assert.ok(st.body.messages.some((m) => m.id === id));
+        assert.ok(st.body.edited.some((m) => m.id === id && m.text === 'hello' && m.edited > 0));
+        await wait();
+        const del = await api(alice, 'POST', `/friends/message/${id}/delete`);
+        assert.strictEqual(del.status, 200);
+        const st2 = await api(bob, 'GET', `/friends/chat/${ALICE}?after=${id}&changes=${st.body.now}`);
+        assert.deepStrictEqual(st2.body.deleted, [id]);
+        const chat = await api(bob, 'GET', `/friends/messages/${ALICE}`);
+        assert.ok(!chat.body.messages.some((m) => m.id === id), 'gone for both');
+    });
+
+    await test('read ticks and typing indicator', async () => {
+        await wait();
+        const msg = await api(alice, 'POST', `/friends/messages/${BOB}`, { text: 'are you there' });
+        const id = msg.body.message.id;
+        let st = await api(alice, 'GET', `/friends/chat/${BOB}?after=${id}`);
+        assert.ok(st.body.readUpTo < id, 'not read yet');
+        await api(bob, 'POST', '/friends/poll', { kind: 'menu', version: '1.21.11' });
+        await api(bob, 'POST', `/friends/typing/${ALICE}`);
+        st = await api(alice, 'GET', `/friends/chat/${BOB}?after=${id}`);
+        assert.strictEqual(st.body.typing, true);
+        await api(bob, 'GET', `/friends/chat/${ALICE}?after=${id}&seen=1`);
+        st = await api(alice, 'GET', `/friends/chat/${BOB}?after=${id}`);
+        assert.strictEqual(st.body.readUpTo, id);
+        assert.strictEqual((await api(dave, 'POST', `/friends/typing/${ALICE}`)).status, 403, 'only friends');
+    });
+
+    await test('spam: the same text again and again is refused', async () => {
+        await wait();
+        assert.strictEqual((await api(carol, 'POST', `/friends/messages/${ALICE}`, { text: 'BUY NOW' })).status, 200);
+        await wait();
+        assert.strictEqual((await api(carol, 'POST', `/friends/messages/${ALICE}`, { text: 'buy  now' })).status, 200);
+        await wait();
+        const third = await api(carol, 'POST', `/friends/messages/${ALICE}`, { text: 'BUY NOW' });
+        assert.strictEqual(third.status, 429);
+    });
+
+    await test('status: away is shown, invisible looks offline', async () => {
+        await api(bob, 'POST', '/friends/poll', { kind: 'menu', version: '1.21.11' });
+        const set = await api(bob, 'POST', '/friends/settings', { status: 'away' });
+        assert.strictEqual(set.body.status, 'away');
+        let a = await api(alice, 'GET', '/friends');
+        assert.strictEqual(a.body.friends.find((f) => f.name === 'Bob').status, 'away');
+        await api(bob, 'POST', '/friends/poll', { kind: 'menu', version: '1.21.11', status: 'invisible' });
+        a = await api(alice, 'GET', '/friends');
+        const b = a.body.friends.find((f) => f.name === 'Bob');
+        assert.strictEqual(b.online, false);
+        assert.strictEqual(b.status, 'offline');
+        assert.strictEqual((await api(bob, 'POST', '/friends/settings', { status: 'sleeping' })).status, 400);
+        await api(bob, 'POST', '/friends/settings', { status: 'online' });
+    });
+
+    await test('who may send requests: nobody, friends of friends, everyone', async () => {
+        // Carol is friends with Alice; Dave knows nobody.
+        await api(carol, 'POST', '/friends/settings', { requests: 'nobody' });
+        const no = await api(dave, 'POST', '/friends/request', { name: 'Carol' });
+        assert.strictEqual(no.status, 403);
+        assert.match(no.body.error, /does not accept/);
+        await api(carol, 'POST', '/friends/settings', { requests: 'friends_of_friends' });
+        assert.strictEqual((await api(dave, 'POST', '/friends/request', { name: 'Carol' })).status, 403);
+        const fof = await api(bob, 'POST', '/friends/request', { name: 'Carol' });
+        assert.strictEqual(fof.status, 200, 'Bob and Carol share Alice');
+        await api(bob, 'POST', '/friends/cancel', { uuid: CAROL });
+        await api(carol, 'POST', '/friends/settings', { requests: 'everyone' });
+        const overview = await api(carol, 'GET', '/friends');
+        assert.strictEqual(overview.body.settings.requests, 'everyone');
+        assert.strictEqual(overview.body.maxRequests, 2500);
+    });
+
+    await test('at most 2500 open requests per player', async () => {
+        const { MAX_INCOMING } = require(path.join(__dirname, '..', 'luxFriends.js'));
+        const rows = [];
+        for (let i = 0; i < MAX_INCOMING; i++) rows.push(`f${String(i).padStart(31, '0')}`);
+        for (const r of rows) await h.pool.query('INSERT INTO lux_friend_requests (from_uuid, to_uuid, created_at) VALUES (?, ?, ?) RETURNING from_uuid', [r, CAROL, 1]);
+        const full = await api(dave, 'POST', '/friends/request', { name: 'Carol' });
+        assert.strictEqual(full.status, 429);
+        assert.match(full.body.error, /too many open friend requests/);
+        await h.pool.query('DELETE FROM lux_friend_requests WHERE from_uuid LIKE ?', ['f%']);
+    });
+
+    await test('reports: only players you are in contact with, chat snapshot, admin inbox', async () => {
+        const stranger = await api(dave, 'POST', '/friends/report', { uuid: ALICE, reason: 'spam' });
+        assert.strictEqual(stranger.status, 403);
+        const bad = await api(alice, 'POST', '/friends/report', { uuid: CAROL, reason: 'because' });
+        assert.strictEqual(bad.status, 400);
+        const r = await api(alice, 'POST', '/friends/report', { uuid: CAROL, reason: 'spam', details: 'keeps advertising' });
+        assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+        const again = await api(alice, 'POST', '/friends/report', { uuid: CAROL, reason: 'spam' });
+        assert.strictEqual(again.status, 409);
+        const [rows] = await h.pool.query('SELECT messages FROM lux_reports WHERE id = ?', [r.body.id]);
+        assert.ok(JSON.parse(rows[0].messages).some((m) => /buy/i.test(m.text)), 'snapshot holds the chat');
+        h.setSessionUser(null);
+        assert.ok((await h.request({ url: '/api/lux/admin/friend-reports' })).status >= 401, 'not without admin');
+        const adminId = await h.createUser({ googleId: 'g-admin-reports', username: 'mod' });
+        await h.pool.query("UPDATE users SET role = 'admin' WHERE id = ?", [adminId]);
+        h.setSessionUser({ id: adminId, username: 'mod', role: 'admin' });
+        const inbox = await h.request({ url: '/api/lux/admin/friend-reports' });
+        assert.strictEqual(inbox.status, 200, JSON.stringify(inbox.body));
+        assert.strictEqual(inbox.body.open, 1);
+        assert.strictEqual(inbox.body.reports[0].reported.name, 'Carol');
+        assert.strictEqual(inbox.body.reports[0].reporter.name, 'Alice');
+        const done = await h.request({ method: 'POST', url: `/api/lux/admin/friend-reports/${r.body.id}`, body: { status: 'resolved', note: 'warned' } });
+        assert.strictEqual(done.status, 200);
+        const after = await h.request({ url: '/api/lux/admin/friend-reports' });
+        assert.strictEqual(after.body.open, 0);
+        h.setSessionUser(null);
     });
 
     await test('removing a friend', async () => {

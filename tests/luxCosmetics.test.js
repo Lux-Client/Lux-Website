@@ -361,6 +361,17 @@ async function main() {
         assert.ok(log.some((l) => Number(l.delta) === -3000));
     });
 
+    await test('shop: NEW and POPULAR data for the mod shop', async () => {
+        const s = await h.request({ url: '/api/lux/shop', token: alice });
+        assert.ok(Array.isArray(s.body.popular), 'popular list');
+        assert.ok(s.body.popular.includes('emote:dance'), 'bought this week = popular');
+        assert.ok(s.body.sales['emote:dance'] >= 1);
+        assert.strictEqual(s.body.newDays, 14);
+        assert.deepStrictEqual(s.body.added, {}, 'items that were already for sale get no NEW badge');
+        const [rows] = await h.pool.query('SELECT COUNT(*) AS n FROM lux_item_added');
+        assert.ok(Number(rows[0].n) > 10, 'all items remembered');
+    });
+
     await test('admin: give credits by Minecraft name, look up, revoke, reset line', async () => {
         h.setSessionUser(uploader);
         const denied = await h.request({ method: 'POST', url: '/api/lux/admin/credits/give', body: { name: 'Bob', amount: 100 } });

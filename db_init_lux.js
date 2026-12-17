@@ -77,6 +77,15 @@ async function createLuxTables(connection) {
         )
     `);
 
+    // When a shop item first showed up (for the "NEW" badge in the mod). 0 = was already there
+    // before this table existed (no badge).
+    await connection.query(`
+        CREATE TABLE IF NOT EXISTS lux_item_added (
+            item VARCHAR(48) PRIMARY KEY,
+            added_at BIGINT NOT NULL DEFAULT 0
+        )
+    `);
+
     // Mod sessions. Only the sha256 of the token is stored.
     await connection.query(`
         CREATE TABLE IF NOT EXISTS lux_tokens (

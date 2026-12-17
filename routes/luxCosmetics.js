@@ -468,6 +468,58 @@ function createLuxRouter(options = {}) {
     }
     const owns = (owned, item) => priceOf(item) === 0 || owned.has(item);
 
+    // ------------------------------------------------------------------ shop: new + popular
+    // NEW = item first seen in the price list in the last NEW_DAYS days (the mod shows the badge),
+    // POPULAR = top POPULAR_TOP cosmetics/emotes by purchases this week (gifts count too).
+    const NEW_DAYS = 14;
+    const POPULAR_TOP = 5;
+    const STATS_MS = 5 * 60 * 1000;
+    const stats = { at: 0, data: { added: {}, sales: {}, popular: [] }, loading: null };
+
+    async function shopStats() {
+        if (now() - stats.at < STATS_MS) return stats.data;
+        if (stats.loading) return stats.loading;
+        stats.loading = (async () => {
+            try {
+                const t = now();
+                const items = Object.keys(priceList()).filter((i) => i.startsWith('cosmetic:') || i.startsWith('emote:'));
+                const [known] = await pool.query('SELECT item, added_at FROM lux_item_added');
+                const added = new Map(known.map((r) => [r.item, Number(r.added_at || 0)]));
+                // Very first run: everything that is already for sale counts as old.
+                const first = added.size === 0;
+                for (const item of items) {
+                    if (added.has(item)) continue;
+                    const at = first ? 0 : t;
+                    await pool.query('INSERT INTO lux_item_added (item, added_at) VALUES (?, ?) ON CONFLICT (item) DO NOTHING RETURNING item', [item, at]);
+                    added.set(item, at);
+                }
+                const [all] = await pool.query(
+                    "SELECT item, COUNT(*) AS n FROM lux_owned WHERE source IN ('shop', 'gift') GROUP BY item"
+                );
+                const [week] = await pool.query(
+                    "SELECT item, COUNT(*) AS n FROM lux_owned WHERE source IN ('shop', 'gift') AND acquired_at >= ? GROUP BY item",
+                    [t - 7 * 24 * 3600 * 1000]
+                );
+                const forSale = new Set(items);
+                const sales = {};
+                for (const r of all) if (forSale.has(r.item)) sales[r.item] = Number(r.n);
+                const rank = (rows) => rows.filter((r) => forSale.has(r.item) && Number(r.n) > 0)
+                    .sort((a, b) => Number(b.n) - Number(a.n) || String(a.item).localeCompare(String(b.item)))
+                    .slice(0, POPULAR_TOP).map((r) => r.item);
+                let popular = rank(week);
+                if (popular.length === 0) popular = rank(all); // quiet week: all-time favourites
+                const out = {};
+                for (const [item, at] of added) if (at > 0 && forSale.has(item)) out[item] = at;
+                stats.data = { added: out, sales, popular, newDays: NEW_DAYS };
+                stats.at = t;
+                return stats.data;
+            } finally {
+                stats.loading = null;
+            }
+        })();
+        return stats.loading;
+    }
+
     function cleanLine(text) {
         if (typeof text !== 'string') return '';
         // no colour codes, no control characters, single spaces
@@ -912,7 +964,7 @@ function createLuxRouter(options = {}) {
         res.set('Cache-Control', 'no-store');
         res.json({
             credits: Number(p.credits || 0), prices: priceList(), version: prices.version, owned: [...(await ownedSet(p.uuid))],
-            freeShop: Boolean(p.free_shop_at)
+            freeShop: Boolean(p.free_shop_at), ...(await shopStats())
         });
     }));
 
@@ -961,6 +1013,7 @@ function createLuxRouter(options = {}) {
             [p.uuid, p.name, to.uuid, item, pr, now()]
         );
         await logCredits(p.uuid, -pr, credits, `gift ${item} to ${to.name}`, 'shop');
+        stats.at = 0;
         await bumpRev([to.uuid]);
         res.json({ ok: true, credits, to: to.name });
     }));
@@ -999,6 +1052,7 @@ function createLuxRouter(options = {}) {
             credits = Number(back.rows[0].credits);
         } else {
             await logCredits(p.uuid, -pr, credits, `bought ${item}`, 'shop');
+            stats.at = 0;
         }
         owned.add(item);
         res.json({ ok: true, credits, owned: [...owned] });

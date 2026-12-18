@@ -101,6 +101,33 @@ async function main() {
         assert.strictEqual(no.status, 403);
     });
 
+    await test('launcher presence: online "in the launcher", game heartbeat wins, settings come back', async () => {
+        const carolOf = async () => (await api(alice, 'GET', '/friends')).body.friends.find((f) => f.name === 'Carol');
+        assert.strictEqual((await carolOf()).online, false);
+        const pres = await api(carol, 'POST', '/friends/presence', {});
+        assert.strictEqual(pres.status, 200);
+        assert.strictEqual(pres.body.settings.status, 'online');
+        let c = await carolOf();
+        assert.strictEqual(c.online, true);
+        assert.deepStrictEqual(c.activity, { kind: 'launcher', version: null, server: null });
+        await api(carol, 'POST', '/friends/poll', { kind: 'menu', version: '1.21.11', since: 0 });
+        await api(carol, 'POST', '/friends/presence', {});
+        c = await carolOf();
+        assert.strictEqual(c.activity.kind, 'menu', 'the game wins over the launcher');
+        // status set in the launcher, sharing changed in the game at the same time: both stay
+        await Promise.all([
+            api(carol, 'POST', '/friends/settings', { status: 'away' }),
+            api(carol, 'POST', '/friends/poll', { kind: 'menu', version: '1.21.11', shareServer: false, since: 0 }),
+        ]);
+        const st = (await api(carol, 'GET', '/friends/settings')).body;
+        assert.strictEqual(st.status, 'away');
+        assert.strictEqual(st.shareServer, false);
+        assert.strictEqual((await carolOf()).status, 'away');
+        await api(carol, 'POST', '/friends/settings', { status: 'invisible' });
+        assert.strictEqual((await carolOf()).online, false, 'invisible also hides the launcher presence');
+        await api(carol, 'POST', '/friends/settings', { status: 'online', shareServer: true });
+    });
+
     await test('server sharing: domains shown by default, raw IPs private, setting off keeps only big servers', async () => {
         const bobOf = async () => (await api(alice, 'GET', '/friends')).body.friends.find((f) => f.name === 'Bob').activity;
         const settings = await api(bob, 'GET', '/friends/settings');

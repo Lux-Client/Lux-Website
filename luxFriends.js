@@ -314,6 +314,8 @@ function attachFriends(router, ctx) {
 
     /** uuid -> { kind, version, server, address, at } */
     const presence = new Map();
+    /** uuid -> time of the last Lux Launcher heartbeat (launcher open; the game does not have to run) */
+    const launcherSeen = new Map();
     /** uuid -> { share, until } */
     const settingsCache = new Map();
     const serverIcon = servers.iconCache();
@@ -403,8 +405,13 @@ function attachFriends(router, ctx) {
 
     /** Presence as friends see it: null when offline, banned or set to invisible. */
     async function online(uuid) {
-        const p = presence.get(uuid);
-        if (!p || p.at < now() - ONLINE_MS) return null;
+        let p = presence.get(uuid);
+        if (!p || p.at < now() - ONLINE_MS) {
+            // Game not running (or no mod): online "in the Lux Launcher" while the launcher is open.
+            const seen = launcherSeen.get(uuid);
+            if (!seen || seen < now() - ONLINE_MS) return null;
+            p = { kind: 'launcher', version: null, server: null, publicAddress: null, icon: null, address: null, at: seen };
+        }
         if (await banOf(uuid)) return null;
         if ((await settingsOf(uuid)).status === 'invisible') return null;
         return p;
@@ -425,19 +432,37 @@ function attachFriends(router, ctx) {
         return settings;
     }
 
+    /**
+     * Saves only the fields in the patch. Launcher and mod can change settings at the same moment
+     * (e.g. status in the launcher, server sharing in the game): each write touches only its own
+     * column, so neither overwrites the other with an old value. Last write wins per field.
+     */
     async function saveSettings(uuid, patch) {
         const cur = await settingsOf(uuid);
         const next = { ...cur };
-        if (typeof patch.shareServer === 'boolean') next.shareServer = patch.shareServer;
-        if (REQUEST_MODES.includes(patch.requests)) next.requests = patch.requests;
-        if (STATUSES.includes(patch.status)) next.status = patch.status;
+        const cols = [];
+        if (typeof patch.shareServer === 'boolean') {
+            next.shareServer = patch.shareServer;
+            cols.push('share_server');
+        }
+        if (REQUEST_MODES.includes(patch.requests)) {
+            next.requests = patch.requests;
+            cols.push('requests');
+        }
+        if (STATUSES.includes(patch.status)) {
+            next.status = patch.status;
+            cols.push('status');
+        }
+        if (!cols.length) return cur;
+        const set = [...cols.map((c) => `${c} = EXCLUDED.${c}`), 'updated_at = EXCLUDED.updated_at'].join(', ');
         await pool.query(
             `INSERT INTO lux_friend_settings (uuid, share_server, requests, status, updated_at) VALUES (?, ?, ?, ?, ?)
-             ON CONFLICT (uuid) DO UPDATE SET share_server = EXCLUDED.share_server, requests = EXCLUDED.requests,
-             status = EXCLUDED.status, updated_at = EXCLUDED.updated_at RETURNING uuid`,
+             ON CONFLICT (uuid) DO UPDATE SET ${set} RETURNING uuid`,
             [uuid, next.shareServer, next.requests, next.status, now()]
         );
-        settingsCache.set(uuid, { settings: next, until: now() + 60000 });
+        // read back: another field may have been changed by the other client meanwhile
+        settingsCache.delete(uuid);
+        Object.assign(next, await settingsOf(uuid));
         // Takes effect right away for what friends see.
         const p = presence.get(uuid);
         if (p && p.kind === 'server') Object.assign(p, visibleServer(p.address, next.shareServer));
@@ -711,6 +736,20 @@ function attachFriends(router, ctx) {
             'Cross-Origin-Resource-Policy': 'cross-origin',
         });
         res.send(png);
+    }));
+
+    /**
+     * Launcher heartbeat (every ~20 s while the Lux Launcher is open): friends see you online
+     * "in the Lux Launcher" when the game is not running. The game's own heartbeat always wins.
+     * Answer: the account settings (status etc.), so a change made in the game shows up in the launcher.
+     */
+    router.post('/friends/presence', pollLimiter, wrap(async (req, res) => {
+        const p = await requireMod(req);
+        const ban = await banOf(p.uuid);
+        if (ban) return res.json({ banned: true, reason: ban.reason });
+        launcherSeen.set(p.uuid, now());
+        if (launcherSeen.size > 50000) launcherSeen.clear();
+        res.json({ banned: false, settings: await settingsOf(p.uuid) });
     }));
 
     /**
@@ -1439,6 +1478,7 @@ function attachFriends(router, ctx) {
     const cleanup = setInterval(async () => {
         const t = now();
         for (const [k, v] of presence) if (v.at < t - 10 * 60 * 1000) presence.delete(k);
+        for (const [k, v] of launcherSeen) if (v < t - 10 * 60 * 1000) launcherSeen.delete(k);
         for (const [k, v] of banCache) if (v.until < t) banCache.delete(k);
         try {
             await pool.query('DELETE FROM lux_messages WHERE created_at < ?', [t - KEEP_MESSAGES_MS]);

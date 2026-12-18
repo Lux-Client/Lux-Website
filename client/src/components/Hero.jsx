@@ -102,7 +102,6 @@ export default function Hero({ onDownload, version = null }) {
                 {[
                   { label: 'Windows' },
                   { label: 'Linux' },
-                  { label: 'macOS' },
                 ].map(({ label }) => (
                   <div key={label} className="flex items-center gap-1.5 text-white/25">
                     <div className="h-1.5 w-1.5 rounded-full bg-white/20" />

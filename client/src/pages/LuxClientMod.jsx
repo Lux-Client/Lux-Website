@@ -74,7 +74,7 @@ export default function LuxClientMod() {
                 </div>
                 <h3 className="text-lg font-bold text-white">Lux Launcher</h3>
                 <p className="mt-1 text-sm leading-relaxed text-white/40">
-                  The desktop app for Windows, Linux and macOS. Manages instances, mods, modpacks, skins and servers.
+                  The desktop app for Windows and Linux. Manages instances, mods, modpacks, skins and servers.
                   Open the <span className="text-white/70">Client</span> tab to play with Lux Client: the mod is installed and kept up to date for you.
                 </p>
                 <div className="mt-4 flex flex-col gap-1.5 text-xs text-white/35">

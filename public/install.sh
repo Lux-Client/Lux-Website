@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Lux Installer Script
-# Works on Linux and macOS
+# Works on Linux (macOS is currently not supported)
 # Run with: curl -sSL https://lux.pluginhub.de/install.sh | bash
 
 set -e
@@ -32,18 +32,8 @@ case "$OS" in
         echo "You can now run 'lux' if $TARGET_DIR is in your PATH."
         ;;
     Darwin)
-        FILENAME="Lux-setup.zip"
-        DOWNLOAD_URL="$BASE_URL/$FILENAME"
-        
-        echo "Downloading $FILENAME..."
-        curl -L "$DOWNLOAD_URL" -o "Lux-setup.zip"
-        
-        echo "Unpacking..."
-        unzip -q "Lux-setup.zip" -d "Lux-App"
-        
-        echo ""
-        echo "Successfully downloaded Lux."
-        echo "You can find it in the 'Lux-App' folder."
+        echo "macOS is currently not supported by Lux. Please use Windows or Linux."
+        exit 1
         ;;
     *)
         echo "Unsupported OS: $OS"

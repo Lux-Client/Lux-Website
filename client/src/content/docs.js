@@ -2,7 +2,7 @@ export const launcherSections = [
   {
     id: 'overview',
     title: 'Overview',
-    content: `The Lux Launcher is a free Minecraft launcher for Windows, macOS and Linux. **Lux Client** is our own Fabric mod that you play through the launcher's Client tab, or install into any Fabric instance yourself.
+    content: `The Lux Launcher is a free Minecraft launcher for Windows and Linux (macOS is currently not supported). **Lux Client** is our own Fabric mod that you play through the launcher's Client tab, or install into any Fabric instance yourself.
 
 > The names were split in December 2026: the desktop app is now the **Lux Launcher**, and **Lux Client** only means the Minecraft mod.
 
@@ -25,7 +25,7 @@ Most of this works without any account. A free [Lux Account](#lux-account) is on
     content: `Download the launcher from the **Download** button on this website, or install it from a terminal:
 
 \`\`\`bash
-# Linux & macOS
+# Linux
 curl -sSL https://lux.pluginhub.de/install.sh | bash
 \`\`\`
 
@@ -39,7 +39,7 @@ iwr https://lux.pluginhub.de/install.ps1 | iex
 | Platform | Package |
 | --- | --- |
 | Windows | Installer (x64) |
-| macOS | DMG for Apple Silicon and Intel |
+| macOS | Currently not supported |
 | Linux | AppImage, DEB, RPM |
 
 The launcher updates itself. When a new version is out, it is downloaded in the background and installed on the next start.
@@ -288,7 +288,7 @@ Thanks to everyone who translates, reports bugs and builds themes and extensions
   {
     id: 'downloads',
     title: 'Downloads',
-    content: `Get the latest launcher with the **Download** button at the top of this page, or from the [GitHub releases](https://github.com/Lux-Client/Lux-Client/releases). Windows, macOS and Linux builds are published with every release, and the launcher keeps itself up to date after that.
+    content: `Get the latest launcher with the **Download** button at the top of this page, or from the [GitHub releases](https://github.com/Lux-Client/Lux-Client/releases). Windows and Linux builds are published with every release (macOS is currently not supported), and the launcher keeps itself up to date after that.
 
 The Lux Client mod on its own (a Fabric jar for your Minecraft version) is on the [Lux Client page](/client).`,
   },

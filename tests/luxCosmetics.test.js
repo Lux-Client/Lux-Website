@@ -565,6 +565,120 @@ async function main() {
         assert.ok(Math.abs(meta.width / meta.height - 1.5) < 0.02, 'keeps the aspect ratio');
     });
 
+    await test('redeem codes: admin creates, players redeem with limits', async () => {
+        const carol = (await login('Carol')).body.token;
+        const CAROL = known.Carol;
+        h.setSessionUser(uploader);
+        const denied = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { code: 'NOPE', credits: 5 } });
+        assert.strictEqual(denied.status, 403, 'only admins create codes');
+        h.setSessionUser(admin);
+        const empty = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { code: 'EMPTY' } });
+        assert.strictEqual(empty.status, 400, 'a code has to give something');
+        const badItem = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { code: 'BAD', items: ['cosmetic:nope_nope'] } });
+        assert.strictEqual(badItem.status, 400);
+        const c1 = await h.request({
+            method: 'POST', url: '/api/lux/admin/codes',
+            body: { code: ' winter-2026 ', credits: 300, items: ['cosmetic:crown'], perPlayer: 2, maxPlayers: 2, note: 'Winter event' }
+        });
+        assert.strictEqual(c1.status, 200, JSON.stringify(c1.body));
+        assert.strictEqual(c1.body.codes[0].code, 'WINTER-2026');
+        const dup = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { code: 'WINTER-2026', credits: 1 } });
+        assert.strictEqual(dup.status, 409);
+
+        const before = Number((await h.pool.query('SELECT credits FROM lux_players WHERE uuid = ?', [CAROL]))[0][0].credits);
+        const r1 = await h.request({ method: 'POST', url: '/api/lux/redeem', token: carol, body: { code: 'winter-2026' } });
+        assert.strictEqual(r1.status, 200, JSON.stringify(r1.body));
+        assert.strictEqual(r1.body.credits, before + 300);
+        assert.deepStrictEqual(r1.body.reward.items, ['cosmetic:crown']);
+        assert.ok(r1.body.owned.includes('cosmetic:crown'));
+        // second time (perPlayer 2): only the credits, the crown is already owned
+        const r2 = await h.request({ method: 'POST', url: '/api/lux/redeem', token: carol, body: { code: 'WINTER-2026' } });
+        assert.strictEqual(r2.status, 200);
+        assert.deepStrictEqual(r2.body.reward.items, []);
+        assert.strictEqual(r2.body.credits, before + 600);
+        const r3 = await h.request({ method: 'POST', url: '/api/lux/redeem', token: carol, body: { code: 'WINTER-2026' } });
+        assert.strictEqual(r3.status, 400, 'per player limit');
+        assert.ok(/2 times/.test(r3.body.error));
+        const a1 = await h.request({ method: 'POST', url: '/api/lux/redeem', token: alice, body: { code: 'WINTER-2026' } });
+        assert.strictEqual(a1.status, 200, 'second player');
+        const b1 = await h.request({ method: 'POST', url: '/api/lux/redeem', token: bob, body: { code: 'WINTER-2026' } });
+        assert.strictEqual(b1.status, 400, 'max players reached');
+        assert.ok(/used up/.test(b1.body.error));
+        const log = (await h.pool.query("SELECT reason, actor FROM lux_credit_log WHERE uuid = ? AND reason = 'code WINTER-2026'", [CAROL]))[0];
+        assert.strictEqual(log.length, 2);
+
+        h.setSessionUser(admin);
+        const list = await h.request({ url: '/api/lux/admin/codes' });
+        const w = list.body.codes.find((c) => c.code === 'WINTER-2026');
+        assert.strictEqual(w.players, 2);
+        assert.strictEqual(w.uses, 3);
+        const uses = await h.request({ url: `/api/lux/admin/codes/${w.id}/uses` });
+        assert.strictEqual(uses.body.uses.length, 3);
+
+        // expired and switched-off codes
+        const old = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { code: 'OLD', credits: 5, expiresAt: Date.now() - 1000 } });
+        assert.strictEqual(old.status, 200);
+        const ex = await h.request({ method: 'POST', url: '/api/lux/redeem', token: bob, body: { code: 'old' } });
+        assert.strictEqual(ex.status, 400);
+        assert.ok(/expired/.test(ex.body.error));
+        const off = await h.request({ method: 'PUT', url: `/api/lux/admin/codes/${old.body.codes[0].id}`, body: { active: false, expiresAt: null } });
+        assert.strictEqual(off.status, 200);
+        assert.strictEqual(off.body.code.active, false);
+        const ex2 = await h.request({ method: 'POST', url: '/api/lux/redeem', token: bob, body: { code: 'OLD' } });
+        assert.strictEqual(ex2.status, 400);
+        assert.ok(/not valid/.test(ex2.body.error));
+
+        // nothing left to give does not use up a redemption
+        const only = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { code: 'CROWN', items: ['cosmetic:crown'] } });
+        assert.strictEqual(only.status, 200);
+        const have = await h.request({ method: 'POST', url: '/api/lux/redeem', token: carol, body: { code: 'CROWN' } });
+        assert.strictEqual(have.status, 400);
+        assert.ok(/already have everything/.test(have.body.error));
+
+        // bulk random codes, single use each, whole shop
+        const bulk = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { amount: 5, prefix: 'gift', freeShop: true, maxPlayers: 1 } });
+        assert.strictEqual(bulk.status, 200, JSON.stringify(bulk.body));
+        assert.strictEqual(bulk.body.codes.length, 5);
+        assert.ok(bulk.body.codes.every((c) => /^GIFT-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(c.code)));
+        assert.strictEqual(new Set(bulk.body.codes.map((c) => c.code)).size, 5);
+        const fs1 = await h.request({ method: 'POST', url: '/api/lux/redeem', token: alice, body: { code: bulk.body.codes[0].code.toLowerCase() } });
+        assert.strictEqual(fs1.status, 200, JSON.stringify(fs1.body));
+        assert.strictEqual(fs1.body.reward.freeShop, true);
+        const aliceRow = (await h.pool.query('SELECT free_shop_at FROM lux_players WHERE uuid = ?', [ALICE]))[0][0];
+        assert.ok(Number(aliceRow.free_shop_at) > 0);
+        const del = await h.request({ method: 'DELETE', url: `/api/lux/admin/codes/batch/${bulk.body.codes[0].batch}` });
+        assert.strictEqual(del.body.deleted, 5);
+
+        // website: for a linked Minecraft account only
+        const web = await h.request({ method: 'POST', url: '/api/lux/admin/codes', body: { code: 'WEB-1', credits: 50, items: ['cosmetic:top_hat'] } });
+        assert.strictEqual(web.status, 200);
+        const fanId = await h.createUser({ googleId: 'g-fan', username: 'fan' });
+        h.setSessionUser({ id: fanId, username: 'fan', role: 'user' });
+        const notLinked = await h.request({ method: 'POST', url: '/api/lux/account/redeem', body: { code: 'WEB-1' } });
+        assert.strictEqual(notLinked.status, 400);
+        await h.pool.query('UPDATE lux_players SET user_id = ? WHERE uuid = ?', [fanId, CAROL]);
+        const other = await h.request({ method: 'POST', url: '/api/lux/account/redeem', body: { code: 'WEB-1', uuid: BOB } });
+        assert.strictEqual(other.status, 403, 'not your Minecraft account');
+        const ok = await h.request({ method: 'POST', url: '/api/lux/account/redeem', body: { code: 'WEB-1', uuid: CAROL } });
+        assert.strictEqual(ok.status, 200, JSON.stringify(ok.body));
+        assert.strictEqual(ok.body.player.name, 'Carol');
+        const gifts = (await h.pool.query("SELECT from_name FROM lux_gifts WHERE to_uuid = ? AND item = 'cosmetic:top_hat'", [CAROL]))[0];
+        assert.strictEqual(gifts.length, 1, 'website redemption shows the gift pop-up in the game');
+        h.setSessionUser(null);
+    });
+
+    await test('redeem codes: wrong codes are throttled', async () => {
+        // (the switched-off code above already counted as one wrong try)
+        let wrong = 0;
+        let status = 0;
+        for (let i = 0; i < 12 && status !== 429; i++) {
+            status = (await h.request({ method: 'POST', url: '/api/lux/redeem', token: bob, body: { code: `WRONG${i}` } })).status;
+            if (status === 404) wrong++;
+        }
+        assert.strictEqual(status, 429);
+        assert.ok(wrong >= 8 && wrong <= 10, `${wrong} wrong codes before the lock`);
+    });
+
     h.stop();
     if (failures) {
         console.error(`\n${failures} test(s) failed`);

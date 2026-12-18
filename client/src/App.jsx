@@ -4,6 +4,7 @@ import AdminPanel from './pages/AdminPanel'
 import AnalyticsOptOut from './pages/AnalyticsOptOut'
 import AuthorizeDevice from './pages/AuthorizeDevice'
 import LinkDevice from './pages/LinkDevice'
+import Redeem from './pages/Redeem'
 import Capes from './pages/Capes'
 import { lazy, Suspense } from 'react'
 import Changelog from './pages/Changelog'
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/client" element={<LuxClientMod />} />
         <Route path="/mod" element={<Navigate to="/client" replace />} />
         <Route path="/capes" element={<Capes />} />
+        <Route path="/redeem" element={<Redeem />} />
         <Route path="/capes/:id" element={<Suspense fallback={null}><CapeDetail /></Suspense>} />
         <Route path="/dashboard" element={<Dashboard />} />
 

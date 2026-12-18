@@ -17,6 +17,7 @@ const { rateLimit } = require('express-rate-limit');
 const pool = require('../database');
 const shop = require('../luxShop');
 const { attachFriends } = require('../luxFriends');
+const { attachRedeem } = require('../luxRedeem');
 
 const TOKEN_DAYS = 30;
 /** How long a player counts as "playing with Lux" (the mod pings every 2 minutes). */
@@ -406,18 +407,22 @@ function createLuxRouter(options = {}) {
         }
     }
 
-    async function unlockFreeShop(uuid) {
+    /** gift = false: no pop-up in the game (a redeem code in the mod shows its own result). */
+    async function unlockFreeShop(uuid, gift = true) {
         const t = now();
         const [done] = await pool.query(
             'UPDATE lux_players SET free_shop_at = ? WHERE uuid = ? AND free_shop_at IS NULL RETURNING uuid', [t, uuid]
         );
-        if (!done.affectedRows) return;
+        if (!done.affectedRows) return false;
         // Shown in the game like a gift ("Lux Client hat dir den kompletten Cosmetic-Shop geschenkt").
-        await pool.query(
-            'INSERT INTO lux_gifts (from_uuid, from_name, to_uuid, item, price, seen, created_at) VALUES (?, ?, ?, ?, 0, FALSE, ?) RETURNING id',
-            ['', 'Lux Client', uuid, FREE_SHOP_ITEM, t]
-        );
+        if (gift) {
+            await pool.query(
+                'INSERT INTO lux_gifts (from_uuid, from_name, to_uuid, item, price, seen, created_at) VALUES (?, ?, ?, ?, 0, FALSE, ?) RETURNING id',
+                ['', 'Lux Client', uuid, FREE_SHOP_ITEM, t]
+            );
+        }
         await bumpRev([uuid]);
+        return true;
     }
     const playtimeTimer = setInterval(() => { flushPlaytime().catch(() => {}); }, PLAYTIME_FLUSH_MS);
     playtimeTimer.unref();
@@ -1600,6 +1605,22 @@ function createLuxRouter(options = {}) {
 
     const friends = attachFriends(router, { requireMod, requireAdmin, audit, wrap, HttpError });
     router.luxFriends = friends; // for tests (picture clean-up)
+
+    // ------------------------------------------------------------------ redeem codes
+
+    attachRedeem(router, {
+        requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, bumpRev,
+        ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },
+        knownItem: (item) => shop.ITEM_RE.test(item) && (shop.price(item) !== null || prices.overrides.has(item)),
+        unlockFreeShop,
+        resetStats: () => { stats.at = 0; },
+        addCredits: async (uuid, amount, reason) => {
+            const [upd] = await pool.query('UPDATE lux_players SET credits = credits + ? WHERE uuid = ? RETURNING credits', [amount, uuid]);
+            const balance = Number(upd.rows[0].credits);
+            await logCredits(uuid, amount, balance, reason, 'code');
+            return balance;
+        },
+    });
 
     // ------------------------------------------------------------------ errors
 

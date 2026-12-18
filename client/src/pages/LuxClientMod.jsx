@@ -118,9 +118,14 @@ export default function LuxClientMod() {
                 </div>
               ))}
             </div>
-            <Link to="/capes" className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-white/50 transition-colors hover:text-primary">
-              Browse capes for Lux Client <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
+              <Link to="/capes" className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/50 transition-colors hover:text-primary">
+                Browse capes for Lux Client <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Link to="/redeem" className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/50 transition-colors hover:text-primary">
+                Redeem a code <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </motion.section>
         </main>
       )}

@@ -169,10 +169,11 @@ function createLuxRouter(options = {}) {
     /** uuid -> time until which "not a Lux player" is believed (saves database lookups). */
     const missing = new Map();
 
-    function touch(uuid, rev) {
+    function touch(uuid, rev, partner) {
         const e = live.get(uuid) || { rev: 0, seen: 0 };
         e.seen = now();
         if (rev !== undefined && rev !== null) e.rev = Number(rev);
+        if (partner !== undefined && partner !== null) e.partner = Boolean(partner);
         live.set(uuid, e);
         missing.delete(uuid);
     }
@@ -183,12 +184,15 @@ function createLuxRouter(options = {}) {
         if (list.length === 0) return;
         const t = now();
         for (const u of list) {
-            const [rows] = await pool.query('SELECT rev FROM lux_players WHERE uuid = ?', [u]);
+            const [rows] = await pool.query('SELECT rev, partner FROM lux_players WHERE uuid = ?', [u]);
             if (!rows[0]) continue;
             const rev = Math.max(t, Number(rows[0].rev || 0) + 1);
             await pool.query('UPDATE lux_players SET rev = ? WHERE uuid = ?', [rev, u]);
             const e = live.get(u);
-            if (e) e.rev = rev;
+            if (e) {
+                e.rev = rev;
+                e.partner = Boolean(rows[0].partner);
+            }
         }
     }
 
@@ -728,8 +732,8 @@ function createLuxRouter(options = {}) {
              ON CONFLICT (uuid) DO UPDATE SET name = EXCLUDED.name, last_seen = EXCLUDED.last_seen RETURNING uuid`,
             [profile.uuid, profile.name, t, t]
         );
-        const [revRows] = await pool.query('SELECT rev FROM lux_players WHERE uuid = ?', [profile.uuid]);
-        touch(profile.uuid, revRows[0] ? revRows[0].rev : 0);
+        const [revRows] = await pool.query('SELECT rev, partner FROM lux_players WHERE uuid = ?', [profile.uuid]);
+        touch(profile.uuid, revRows[0] ? revRows[0].rev : 0, revRows[0] ? revRows[0].partner : false);
         res.json({ token: await issueToken(profile.uuid), uuid: profile.uuid, name: profile.name });
     }));
 
@@ -781,7 +785,7 @@ function createLuxRouter(options = {}) {
         fields.push('last_seen = ?');
         values.push(t);
         await pool.query(`UPDATE lux_players SET ${fields.join(', ')} WHERE uuid = ?`, [...values, p.uuid]);
-        touch(p.uuid, rev);
+        touch(p.uuid, rev, p.partner);
         const profile = await ownProfile(p.uuid);
         if (warnings.length) profile.warnings = warnings;
         res.json(profile);
@@ -790,7 +794,7 @@ function createLuxRouter(options = {}) {
     router.post('/me/ping', wrap(async (req, res) => {
         const p = await requireMod(req);
         await pool.query('UPDATE lux_players SET last_seen = ? WHERE uuid = ?', [now(), p.uuid]);
-        touch(p.uuid);
+        touch(p.uuid, undefined, p.partner);
         res.json({ ok: true });
     }));
 
@@ -884,7 +888,7 @@ function createLuxRouter(options = {}) {
         } else {
             throw new HttpError(400, 'Invalid emote.');
         }
-        touch(p.uuid);
+        touch(p.uuid, undefined, p.partner);
         res.json({ ok: true });
     }));
 
@@ -926,13 +930,13 @@ function createLuxRouter(options = {}) {
         const unknown = uuids.filter((u) => !live.has(u) && !((missing.get(u) || 0) > t));
         if (unknown.length) {
             const [rows] = await pool.query(
-                `SELECT uuid, rev, last_seen FROM lux_players WHERE uuid IN (${unknown.map(() => '?').join(',')})`,
+                `SELECT uuid, rev, last_seen, partner FROM lux_players WHERE uuid IN (${unknown.map(() => '?').join(',')})`,
                 unknown
             );
             const found = new Set();
             for (const r of rows) {
                 if (Number(r.last_seen) > t - ONLINE_MS) {
-                    live.set(r.uuid, { rev: Number(r.rev || 0), seen: Number(r.last_seen) });
+                    live.set(r.uuid, { rev: Number(r.rev || 0), seen: Number(r.last_seen), partner: Boolean(r.partner) });
                     found.add(r.uuid);
                 }
             }
@@ -943,6 +947,8 @@ function createLuxRouter(options = {}) {
             const e = live.get(u);
             if (!e || t - e.seen > ONLINE_MS) continue;
             const o = { rev: e.rev };
+            // partner flag every poll: the purple Lux icon shows up right after the admin sets it
+            if (e.partner !== undefined) o.partner = e.partner;
             const em = emotes.get(u);
             if (em && t - em.started < EMOTE_MS) o.emote = { id: em.id, age: t - em.started, partner: em.partner || null };
             out[u] = o;

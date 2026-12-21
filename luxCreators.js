@@ -13,7 +13,8 @@
      generates redeem codes (coins or the partner's own cosmetics) that the creator can give
      away in the stream; they show up in the creator dashboard.
    - OBS overlays: /api/lux/overlay/<code>/<1-8> is a browser source page (transparent
-     background) with 8 designs. Text, colours and position come from the creator's saved
+     background) with 8 designs that keep moving (spinning glow ring around the real Lux logo,
+     flowing colours, shine, sparks). Text, colours and position come from the creator's saved
      settings and can be changed per link with ?text=&color=&accent=&pos=. */
 
 const pool = require('./database');
@@ -36,8 +37,8 @@ const DEFAULTS = {
 };
 const OVERLAY_DEFAULTS = { color: '#ffb400', accent: '#ff6a00', text: 'Lux Client', sub: 'Code im Shop eingeben', pos: 'br' };
 const OVERLAY_NAMES = [
-    'Ecke mit Creator-Code', 'Leiste unten', 'Lux Partner Badge', 'Laufschrift',
-    'Wechselnder Banner', 'Pop-in alle 2 Minuten', 'Download-Karte', 'Minimal'
+    'Corner card', 'Bottom bar', 'Lux Partner badge', 'Ticker',
+    'Rotating banner', 'Pop-in every 2 minutes', 'Download card', 'Minimal'
 ];
 
 async function createCreatorTables(connection) {
@@ -367,7 +368,9 @@ function attachCreators(router, ctx) {
             accent: color(q.accent ? `#${String(q.accent).replace('#', '')}` : null, o.accent),
             text: String(q.text || o.text).slice(0, 40),
             sub: String(q.sub !== undefined ? q.sub : o.sub).slice(0, 60),
-            pos: ['tl', 'tr', 'bl', 'br'].includes(q.pos) ? q.pos : o.pos
+            pos: ['tl', 'tr', 'bl', 'br'].includes(q.pos) ? q.pos : o.pos,
+            // dashboard preview: the pop-in design shows up every few seconds instead of every 2 minutes
+            preview: q.preview === '1'
         };
         res.set('Cache-Control', 'no-store');
         res.type('html').send(overlayHtml(n, cfg));
@@ -474,38 +477,75 @@ function overlayHtml(n, cfg) {
     const code = esc(cfg.code);
     const text = esc(cfg.text);
     const sub = esc(cfg.sub);
-    const logo = `<svg class="logo" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${cfg.color}"/><stop offset="1" stop-color="${cfg.accent}"/></linearGradient></defs><path d="M16 2l3.6 9.4L29 13l-7.4 6.2L24 29l-8-5-8 5 2.4-9.8L3 13l9.4-1.6z" fill="url(#g)"/></svg>`;
+    const name = esc(cfg.name);
+    // the real Lux logo (same file as on the website), with a spinning glow ring behind it
+    const logo = (cls = '') => `<span class="logo ${cls}"><i class="ring"></i><img src="/resources/lux_icon.png?v=3" alt=""></span>`;
+    // little sparks that keep floating up out of a card
+    const sparks = (k = 8) => `<span class="sparks">${Array.from({ length: k }, (_, i) =>
+        `<i style="left:${(i * 97) % 100}%;animation-delay:${((i * 0.73) % 3).toFixed(2)}s;animation-duration:${(2.6 + (i % 4) * 0.5).toFixed(1)}s"></i>`).join('')}</span>`;
+    const rotating = js([cfg.text, `Creator-Code: ${cfg.code}`, 'Lux Partner', cfg.sub || 'Download: lux.pluginhub.de']);
     const bodies = {
-        1: `<div class="card fixed" style="${pos}">${logo}<div><div class="small">${text} · Creator-Code</div><div class="big">${code}</div>${sub ? `<div class="small">${sub}</div>` : ''}</div></div>`,
-        2: `<div class="bar">${logo}<span class="b1">${text}</span><span class="sep"></span><span>Creator-Code <b>${code}</b></span><span class="sep"></span><span>${sub || 'lux.pluginhub.de'}</span></div>`,
-        3: `<div class="badge fixed" style="${pos}">${logo}<div><div class="big">LUX PARTNER</div><div class="small">${esc(cfg.name)}</div></div></div>`,
-        4: `<div class="ticker"><div class="track">${Array(6).fill(`<span>${logo}${text} — Creator-Code <b>${code}</b> — ${sub || 'Download: lux.pluginhub.de'}</span>`).join('')}</div></div>`,
-        5: `<div class="card fixed rot" style="${pos}">${logo}<div class="big" id="t">${text}</div></div>
-            <script>const L=${js([cfg.text, `Creator-Code: ${cfg.code}`, 'Lux Partner', cfg.sub || 'Download: lux.pluginhub.de'])};let i=0;const t=document.getElementById('t');setInterval(()=>{t.classList.remove('in');void t.offsetWidth;i=(i+1)%L.length;t.textContent=L[i];t.classList.add('in')},6000);</script>`,
-        6: `<div class="card fixed pop" style="${pos}">${logo}<div><div class="small">Unterstütze ${esc(cfg.name)}</div><div class="big">Code: ${code}</div></div></div>`,
-        7: `<div class="card fixed dl" style="${pos}">${logo}<div><div class="big">${text}</div><div class="small">Download kostenlos</div><div class="url">lux.pluginhub.de</div><div class="small">Code <b>${code}</b> im Shop</div></div></div>`,
-        8: `<div class="mini fixed" style="${pos}">${logo}<b>${code}</b></div>`
+        1: `<div class="card glow fixed" style="${pos}">${sparks()}<i class="shine"></i>${logo()}<div><div class="small">${text} · Creator-Code</div><div class="big flow">${code}</div>${sub ? `<div class="small">${sub}</div>` : ''}</div></div>`,
+        2: `<div class="bar"><i class="line"></i><i class="shine"></i>${logo('sm')}<span class="b1">${text}</span><span class="sep"></span><span class="pulse">Creator-Code <b class="flow">${code}</b></span><span class="sep"></span><span id="r2" class="swap">${sub || 'lux.pluginhub.de'}</span></div>
+            <script>const L2=${js([cfg.sub || 'lux.pluginhub.de', 'Download: lux.pluginhub.de', `Unterstütze ${cfg.name}`])};let j=0;const r2=document.getElementById('r2');setInterval(()=>{j=(j+1)%L2.length;r2.classList.remove('in');void r2.offsetWidth;r2.textContent=L2[j];r2.classList.add('in')},5000);</script>`,
+        3: `<div class="badge fixed" style="${pos}">${sparks(10)}<i class="shine"></i>${logo()}<div><div class="big">LUX PARTNER</div><div class="small">${name}</div></div></div>`,
+        4: `<div class="ticker"><i class="line"></i><div class="track">${Array(6).fill(`<span>${logo('xs')}${text} — Creator-Code <b class="flow">${code}</b> — ${sub || 'Download: lux.pluginhub.de'}</span>`).join('')}</div></div>`,
+        5: `<div class="card glow fixed rot" style="${pos}">${sparks()}<i class="shine"></i>${logo()}<div><div class="big flow in" id="t">${text}</div><div class="prog"><i id="p"></i></div></div></div>
+            <script>const L=${rotating};let i=0;const t=document.getElementById('t');setInterval(()=>{t.classList.remove('in');void t.offsetWidth;i=(i+1)%L.length;t.textContent=L[i];t.classList.add('in')},6000);</script>`,
+        6: `<div class="card glow fixed pop${cfg.preview ? ' quick' : ''}" style="${pos}">${sparks()}<i class="shine"></i>${logo()}<div><div class="small">Unterstütze ${name}</div><div class="big flow">Code: ${code}</div></div></div>`,
+        7: `<div class="card glow fixed dl float" style="${pos}">${sparks()}<i class="shine"></i>${logo('lg')}<div><div class="big flow">${text}</div><div class="small">Download kostenlos</div><div class="url">lux.pluginhub.de</div><div class="small">Code <b>${code}</b> im Shop</div></div></div>`,
+        8: `<div class="mini fixed" style="${pos}"><i class="dot"></i>${logo('xs')}<b class="flow">${code}</b></div>`
     };
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Lux Overlay ${n}</title><style>
+@property --a{syntax:'<angle>';initial-value:0deg;inherits:false}
 html,body{margin:0;background:transparent;overflow:hidden;font-family:'Segoe UI',Inter,Arial,sans-serif;color:#fff}
-.fixed{position:fixed}.logo{width:44px;height:44px;flex:none;filter:drop-shadow(0 0 8px ${cfg.color}88)}
-.card{display:flex;gap:16px;align-items:center;padding:16px 24px;border-radius:16px;background:rgba(12,12,18,.82);border:2px solid ${cfg.color};box-shadow:0 0 24px ${cfg.color}55;animation:in .8s cubic-bezier(.2,1.4,.4,1)}
-.big{font-size:34px;font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,${cfg.color},${cfg.accent});-webkit-background-clip:text;background-clip:text;color:transparent}
+.fixed{position:fixed}
+.logo{position:relative;width:56px;height:56px;flex:none;display:grid;place-items:center;animation:breathe 3s ease-in-out infinite}
+.logo img{position:relative;width:100%;height:100%;border-radius:14px;object-fit:cover}
+.logo .ring{position:absolute;inset:-5px;border-radius:18px;background:conic-gradient(from var(--a),${cfg.color},transparent 35%,${cfg.accent} 50%,transparent 85%,${cfg.color});animation:spin 3s linear infinite;filter:blur(1px)}
+.logo.sm{width:42px;height:42px}.logo.xs{width:30px;height:30px}.logo.xs img{border-radius:8px}.logo.xs .ring{inset:-3px;border-radius:10px}.logo.lg{width:84px;height:84px}
+.card{display:flex;gap:18px;align-items:center;padding:16px 26px;border-radius:18px;background:rgba(12,12,18,.84);overflow:hidden;animation:in .8s cubic-bezier(.2,1.4,.4,1)}
+.glow{border:2px solid transparent;background:linear-gradient(rgba(12,12,18,.86),rgba(12,12,18,.86)) padding-box,conic-gradient(from var(--a),${cfg.color},${cfg.accent},${cfg.color}55,${cfg.accent},${cfg.color}) border-box;animation:in .8s cubic-bezier(.2,1.4,.4,1),spin 4s linear infinite,halo 3s ease-in-out infinite}
+.big{font-size:34px;font-weight:800;letter-spacing:1px;background:linear-gradient(90deg,${cfg.color},${cfg.accent},${cfg.color});background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+.flow{background:linear-gradient(90deg,${cfg.color},${cfg.accent},#fff,${cfg.accent},${cfg.color});background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 4s linear infinite}
 .small{font-size:18px;opacity:.85}.url{font-size:22px;font-weight:700;color:${cfg.color}}
-.bar{position:fixed;left:0;right:0;bottom:0;height:64px;display:flex;align-items:center;gap:22px;padding:0 28px;font-size:24px;background:linear-gradient(90deg,rgba(12,12,18,.92),rgba(12,12,18,.75));border-top:3px solid ${cfg.color};animation:up .8s ease-out}
-.bar b,.ticker b,.mini b{color:${cfg.color}}.b1{font-weight:800}.sep{width:2px;height:28px;background:${cfg.accent}}
-.badge{display:flex;gap:14px;align-items:center;padding:12px 22px;border-radius:999px;background:linear-gradient(90deg,${cfg.color},${cfg.accent});box-shadow:0 0 30px ${cfg.accent}88;animation:in .8s ease-out}
-.badge .big{color:#111;background:none;-webkit-text-fill-color:#111;font-size:28px}.badge .small{color:#111;font-weight:600}.badge .logo{filter:none}
-.ticker{position:fixed;left:0;right:0;bottom:0;height:54px;overflow:hidden;background:rgba(12,12,18,.85);border-top:2px solid ${cfg.color}}
-.track{display:flex;white-space:nowrap;animation:scroll 40s linear infinite}.track span{display:inline-flex;align-items:center;gap:12px;font-size:24px;padding:10px 40px}.track .logo{width:30px;height:30px}
-.rot .big.in{animation:fade .6s ease-out}
-.pop{animation:pop 120s infinite}
-.mini{display:flex;gap:10px;align-items:center;padding:8px 14px;border-radius:10px;background:rgba(12,12,18,.7);font-size:24px}.mini .logo{width:30px;height:30px}
+.shine{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+.shine::after{content:'';position:absolute;top:-50%;bottom:-50%;width:40%;left:-60%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent);transform:skewX(-20deg);animation:sweep 4.5s ease-in-out infinite}
+.sparks{position:absolute;inset:0;pointer-events:none}
+.sparks i{position:absolute;bottom:-6px;width:5px;height:5px;border-radius:50%;background:${cfg.color};box-shadow:0 0 8px ${cfg.color},0 0 2px #fff;opacity:0;animation:rise 3s linear infinite}
+.sparks i:nth-child(even){background:${cfg.accent};box-shadow:0 0 8px ${cfg.accent}}
+.bar{position:fixed;left:0;right:0;bottom:0;height:68px;display:flex;align-items:center;gap:22px;padding:0 28px;font-size:24px;background:linear-gradient(90deg,rgba(12,12,18,.94),rgba(12,12,18,.78));overflow:hidden;animation:up .8s ease-out}
+.line{position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,${cfg.color},${cfg.accent},#fff,${cfg.accent},${cfg.color});background-size:300% 100%;animation:flow 3s linear infinite}
+.bar b,.ticker b,.mini b{color:${cfg.color}}.b1{font-weight:800}.sep{width:2px;height:30px;background:${cfg.accent};animation:blink 2s ease-in-out infinite}
+.pulse{animation:pulse 2.4s ease-in-out infinite;display:inline-block}
+.swap.in,.rot .big.in{animation:fade .6s ease-out,flow 4s linear infinite}
+.badge{display:flex;gap:16px;align-items:center;padding:12px 26px 12px 14px;border-radius:999px;background:linear-gradient(90deg,${cfg.color},${cfg.accent},${cfg.color});background-size:200% 100%;overflow:hidden;animation:in .8s ease-out,flow 5s linear infinite,halo 3s ease-in-out infinite}
+.badge .big{color:#111;background:none;-webkit-text-fill-color:#111;font-size:28px;animation:none}.badge .small{color:#111;font-weight:700}
+.badge .sparks i{background:#fff;box-shadow:0 0 8px #fff}
+.ticker{position:fixed;left:0;right:0;bottom:0;height:58px;overflow:hidden;background:rgba(12,12,18,.88)}
+.track{display:flex;white-space:nowrap;animation:scroll 40s linear infinite}.track>span{display:inline-flex;align-items:center;gap:14px;font-size:24px;padding:12px 40px}
+.prog{margin-top:8px;height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.prog i{display:block;height:100%;width:100%;background:linear-gradient(90deg,${cfg.color},${cfg.accent});transform-origin:left;animation:prog 6s linear infinite}
+.pop{animation:pop 120s infinite,spin 4s linear infinite}.pop.quick{animation:pop 12s infinite,spin 4s linear infinite}
+.float{animation:in .8s cubic-bezier(.2,1.4,.4,1),spin 4s linear infinite,halo 3s ease-in-out infinite,float 5s ease-in-out infinite}
+.mini{display:flex;gap:10px;align-items:center;padding:8px 14px;border-radius:12px;background:rgba(12,12,18,.75);font-size:24px}
+.dot{width:10px;height:10px;border-radius:50%;background:${cfg.color};box-shadow:0 0 10px ${cfg.color};animation:blink 1.6s ease-in-out infinite}
+@keyframes spin{to{--a:360deg}}
+@keyframes flow{from{background-position:0% 0}to{background-position:300% 0}}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+@keyframes halo{0%,100%{box-shadow:0 0 18px ${cfg.color}55}50%{box-shadow:0 0 38px ${cfg.accent}99}}
+@keyframes sweep{0%,55%{left:-60%}100%{left:130%}}
+@keyframes rise{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-90px) scale(1.1);opacity:0}}
 @keyframes in{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
 @keyframes up{from{transform:translateY(100%)}to{transform:none}}
 @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes fade{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes prog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes float{0%,100%{translate:0 0}50%{translate:0 -10px}}
 @keyframes pop{0%,100%{opacity:0;transform:translateY(40px) scale(.8)}1.5%,12%{opacity:1;transform:none}13.5%{opacity:0;transform:translateY(40px) scale(.8)}}
+.pop.quick{animation-name:popq,spin}
+@keyframes popq{0%,100%{opacity:0;transform:translateY(40px) scale(.8)}8%,80%{opacity:1;transform:none}90%{opacity:0;transform:translateY(40px) scale(.8)}}
 </style></head><body>${bodies[n]}</body></html>`;
 }
 

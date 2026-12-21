@@ -53,6 +53,7 @@ export default function App() {
         <Route path="/capes" element={<Capes />} />
         <Route path="/redeem" element={<Redeem />} />
         <Route path="/creator" element={<Creator />} />
+        <Route path="/creator/:section" element={<Creator />} />
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/capes/:id" element={<Suspense fallback={null}><CapeDetail /></Suspense>} />
         <Route path="/dashboard" element={<Dashboard />} />

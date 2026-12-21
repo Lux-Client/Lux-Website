@@ -66,7 +66,7 @@ function SupportCard() {
       </p>
       {players === null && <p className="mt-6 text-gray-500">Loading...</p>}
       {players && players.length === 0 && (
-        <p className="mt-6 text-sm text-gray-400">No Minecraft account linked yet. You can also enter the code in the game: Lux shop → Creator code.</p>
+        <p className="mt-6 text-sm text-gray-400">No Minecraft account linked yet. You don't need one: enter the code in the game (Lux shop → Creator code).</p>
       )}
       {error && <p className="mt-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
       <div className="mt-6 space-y-4">
@@ -371,8 +371,10 @@ export default function Creator() {
         {auth.loading && <p className="text-center text-gray-400">Loading...</p>}
         {!auth.loading && !auth.loggedIn && (
           <div className="rounded-[2rem] border border-white/5 bg-surface/50 p-8 text-center">
-            <p className="text-gray-400">Sign in with your Lux account first. You can also enter a creator code in the game (Lux shop).</p>
-            <a href={`/login?returnTo=${encodeURIComponent('/creator')}`} className="mt-6 inline-block rounded-xl bg-primary px-6 py-3 font-bold text-black hover:opacity-90">Sign in</a>
+            <p className="text-lg font-bold text-white">No Lux account needed</p>
+            <p className="mt-2 text-gray-400">Just enter the creator code in the game: open the Lux shop and click <b className="text-gray-200">Creator code</b>. That is all.</p>
+            <p className="mt-4 text-xs text-gray-500">Only if you want to set it here on the website, sign in, so we know which Minecraft account it is for. Creators sign in here for their dashboard.</p>
+            <a href={`/login?returnTo=${encodeURIComponent('/creator')}`} className="mt-4 inline-block rounded-xl border border-white/10 px-5 py-2 text-sm font-bold text-gray-200 hover:border-primary hover:text-white">Sign in (optional)</a>
           </div>
         )}
         {auth.loggedIn && creators && creators.length > 0 && <Dashboard creators={creators} section={section} />}

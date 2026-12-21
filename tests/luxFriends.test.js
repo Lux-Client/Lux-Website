@@ -230,6 +230,13 @@ async function main() {
         assert.strictEqual(last.active, false);
     });
 
+    await test('Host World invites only to the own address while it is online', async () => {
+        const foreign = await api(bob, 'POST', `/friends/invite/${ALICE}`, { hostAddress: 'alice.host.pluginhub.de' });
+        assert.strictEqual(foreign.status, 400);
+        const offline = await api(bob, 'POST', `/friends/invite/${ALICE}`, { hostAddress: 'bob.host.pluginhub.de' });
+        assert.strictEqual(offline.status, 400, 'world not online');
+    });
+
     await test('mute is remembered, block ends the friendship and stops requests', async () => {
         await api(alice, 'POST', '/friends/mute', { uuid: CAROL, muted: true });
         let a = await api(alice, 'GET', '/friends');

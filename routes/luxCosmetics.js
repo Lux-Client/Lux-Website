@@ -1627,7 +1627,8 @@ function createLuxRouter(options = {}) {
 
     // ------------------------------------------------------------------ friends, chat, invites
 
-    const friends = attachFriends(router, { requireMod, requireAdmin, audit, wrap, HttpError });
+    const friends = attachFriends(router, { requireMod, requireAdmin, audit, wrap, HttpError,
+        hostOnline: (name) => !!(router.luxHost && router.luxHost.worlds().some((w) => w.name.toLowerCase() === name)) });
     router.luxFriends = friends; // for tests (picture clean-up)
 
     // ------------------------------------------------------------------ redeem codes

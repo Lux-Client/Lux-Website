@@ -649,7 +649,11 @@ function attachFriends(router, ctx) {
             out.address = inv.address || null;
             const p = presence.get(m.from_uuid);
             // Valid while the sender is still on that server (and online).
-            out.active = !!(p && p.at >= now() - ONLINE_MS && p.kind === 'server' && p.address && p.address === inv.address
+            if (inv.host) {
+                // Host World invite: valid while the world is online.
+                out.host = true;
+                out.active = typeof ctx.hostOnline === 'function' && ctx.hostOnline(String(inv.host));
+            } else out.active = !!(p && p.at >= now() - ONLINE_MS && p.kind === 'server' && p.address && p.address === inv.address
                 && Number(m.created_at) >= (p.joined || 0));
         } else if (m.voice) {
             const v = parseVoice(m.voice);
@@ -1316,13 +1320,28 @@ function attachFriends(router, ctx) {
 
     router.post('/friends/invite/:uuid', messageLimiter, wrap(async (req, res) => {
         const { me, other } = await requireChat(req);
-        const p = presence.get(me.uuid);
+        // Host World: invite to the own fixed address <name>.host.pluginhub.de (only while it is online).
+        const hostAddr = req.body && typeof req.body.hostAddress === 'string' ? req.body.hostAddress : null;
+        let p = presence.get(me.uuid);
+        if (hostAddr) {
+            const { nameFromAddress } = require('./luxHost');
+            const name = nameFromAddress(hostAddr);
+            if (!name || !me.name || name !== String(me.name).toLowerCase()) {
+                throw new HttpError(400, 'You can only invite to your own Host World address.');
+            }
+            if (typeof ctx.hostOnline === 'function' && !ctx.hostOnline(name)) {
+                throw new HttpError(400, 'Your Host World is not online.');
+            }
+            p = { kind: 'server', server: 'Host World', address: `${name}.${require('./luxHost').DOMAIN}`, at: now() };
+        }
         if (!p || p.kind !== 'server' || !p.address || p.at < now() - ONLINE_MS) {
             throw new HttpError(400, 'You can only invite while you are on a multiplayer server.');
         }
         throttle(`inv:${me.uuid}:${other}`, 30 * 1000, 1, 'You already invited this friend - wait a bit.');
         throttle(`invall:${me.uuid}`, 5 * 60 * 1000, 5, 'Too many invites - please wait a moment.');
-        const body = JSON.stringify({ server: p.server || p.address, address: p.address });
+        const body = JSON.stringify(hostAddr
+            ? { server: p.server, address: p.address, host: p.address.split('.')[0] }
+            : { server: p.server || p.address, address: p.address });
         const [ins] = await pool.query(
             'INSERT INTO lux_messages (from_uuid, to_uuid, kind, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING *',
             [me.uuid, other, 'invite', body, now()]

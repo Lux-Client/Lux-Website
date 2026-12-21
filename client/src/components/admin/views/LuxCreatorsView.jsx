@@ -16,7 +16,7 @@ function CreatorEdit({ c, items, onDone, onCancel }) {
   const save = async () => {
     try {
       await call(`/api/lux/admin/creators/${c.id}`, { method: 'PUT', body: { code: f.code, commission: f.commission === '' ? null : Number(f.commission), items: f.items, active: f.active } })
-      toast.success('Saved', f.code)
+      toast.success('Saved', f.items.length ? `${f.code}: ${f.items.length} partner cosmetic(s), given to the partner for free` : f.code)
       onDone()
     } catch (e) { toast.error('Could not save', e.message) }
   }
@@ -99,7 +99,7 @@ export default function LuxCreatorsView() {
 
       <Panel title="Creators" actions={<Button icon={RefreshCw} onClick={load}>Reload</Button>}>
         {d.creators.length === 0 ? <EmptyState icon={Star} title="No creators yet" /> : (
-          <Table columns={[{ label: 'Creator' }, { label: 'Code' }, { label: 'Supporters now' }, { label: 'Buyers' }, { label: 'Earned (month / all)' }, { label: 'Milestones' }, { label: '' }]}>
+          <Table columns={[{ label: 'Creator' }, { label: 'Code' }, { label: 'Supporters now' }, { label: 'Buyers' }, { label: 'Earned (month / all)' }, { label: 'Milestones' }, { label: 'Partner cosmetics' }, { label: '' }]}>
             {d.creators.map(c => (
               <Row key={c.id}>
                 <Cell className="text-white">{c.name} {!c.active && <Badge>Off</Badge>}</Cell>
@@ -108,6 +108,11 @@ export default function LuxCreatorsView() {
                 <Cell>{fmt(c.buyers)}</Cell>
                 <Cell>{fmt(c.earnedMonth)} / {fmt(c.earnedTotal)} ⛃</Cell>
                 <Cell>{c.milestones.filter(m => m.reached).length} / {c.milestones.length}</Cell>
+                <Cell>
+                  {(c.items || []).length === 0 ? <span className="text-white/30">none</span> : (
+                    <div className="flex flex-wrap gap-1">{c.items.map(id => <Badge key={id} tone="success">{(items.find(i => i.item === id) || {}).name || id}</Badge>)}</div>
+                  )}
+                </Cell>
                 <Cell align="right">
                   <div className="flex justify-end gap-1">
                     <Button size="sm" onClick={() => setEdit(c)}>Edit</Button>

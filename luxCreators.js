@@ -412,6 +412,28 @@ function attachCreators(router, ctx) {
         res.json({ success: true });
     }));
 
+    // Delete a creator for good: code, supporters using it, milestones and sale history are gone and the
+    // partner flag is taken away. Coins the creator already earned and giveaway codes handed out stay.
+    router.delete('/admin/creators/:id', wrap(async (req, res) => {
+        const admin = requireAdmin(req);
+        const id = Number(req.params.id);
+        const [rows] = await pool.query('SELECT c.*, p.name FROM lux_creators c JOIN lux_players p ON p.uuid = c.uuid WHERE c.id = ?', [id]);
+        const c = rows[0];
+        if (!c) throw new HttpError(404, 'Unknown creator.');
+        const [users] = await pool.query('SELECT uuid FROM lux_creator_uses WHERE creator_id = ?', [id]);
+        await pool.query('DELETE FROM lux_creator_uses WHERE creator_id = ?', [id]);
+        await pool.query('DELETE FROM lux_creator_milestones WHERE creator_id = ?', [id]);
+        await pool.query('DELETE FROM lux_creator_sales WHERE creator_id = ?', [id]);
+        await pool.query('DELETE FROM lux_creators WHERE id = ?', [id]);
+        await pool.query('UPDATE lux_players SET partner = FALSE WHERE uuid = ?', [c.uuid]);
+        if (ctx.bumpRev) {
+            await ctx.bumpRev(c.uuid);
+            for (const u of users) await ctx.bumpRev(u.uuid);
+        }
+        await audit(admin, 'lux_creator.delete', 'lux_player', c.uuid, `${c.name} (${c.code})`);
+        res.json({ success: true });
+    }));
+
     router.put('/admin/creators/:id', wrap(async (req, res) => {
         const admin = requireAdmin(req);
         const b = req.body || {};

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Award, Plus, RefreshCw, Star, Trash2, UserMinus } from 'lucide-react'
+import { Award, Plus, RefreshCw, Star, Trash2 } from 'lucide-react'
 import { Badge, Button, Cell, EmptyState, Field, Modal, Panel, Row, Switch, Table, TextInput } from '../ui'
 import { useDialog, useToast } from '../feedback'
 import { ItemPicker } from './LuxCodesView'
@@ -63,12 +63,17 @@ export default function LuxCreatorsView() {
       load()
     } catch (e) { toast.error('Could not add the partner', e.message) }
   }
-  const removePartner = async c => {
-    if (!await dialog.confirm({ title: `Remove ${c.name} as partner?`, message: 'The creator code stops working. Stats and codes stay.', confirmLabel: 'Remove', tone: 'danger' })) return
+  const deleteCreator = async c => {
+    if (!await dialog.confirm({
+      title: `Delete ${c.name} as creator?`,
+      message: `This deletes the creator for good: the code ${c.code}, its supporters, milestones and stats, and the partner status. Coins they already earned stay on their account. This cannot be undone.`,
+      confirmLabel: 'Delete', tone: 'danger',
+    })) return
     try {
-      await call('/api/lux/admin/creators/partner', { method: 'PUT', body: { player: c.uuid, partner: false } })
+      await call(`/api/lux/admin/creators/${c.id}`, { method: 'DELETE' })
+      toast.success(`${c.name} deleted`)
       load()
-    } catch (e) { toast.error('Could not remove', e.message) }
+    } catch (e) { toast.error('Could not delete', e.message) }
   }
   const saveSettings = async () => {
     try {
@@ -116,7 +121,7 @@ export default function LuxCreatorsView() {
                 <Cell align="right">
                   <div className="flex justify-end gap-1">
                     <Button size="sm" onClick={() => setEdit(c)}>Edit</Button>
-                    <Button size="sm" variant="subtle" icon={UserMinus} onClick={() => removePartner(c)} />
+                    <Button size="sm" variant="subtle" icon={Trash2} onClick={() => deleteCreator(c)}>Delete</Button>
                   </div>
                 </Cell>
               </Row>

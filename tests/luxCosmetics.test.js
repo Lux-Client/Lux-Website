@@ -764,6 +764,20 @@ async function main() {
             await h.request({ method: 'POST', url: '/api/lux/creator-code', token: alice, body: { code: 'CAROL' } });
             const del = await h.request({ method: 'DELETE', url: '/api/lux/creator-code', token: alice });
             assert.strictEqual(del.body.active, null);
+            // Admin deletes the creator for good: code gone, partner flag gone, code can't be used any more.
+            await h.request({ method: 'POST', url: '/api/lux/creator-code', token: alice, body: { code: 'CAROL' } });
+            h.setSessionUser(admin);
+            const all = await h.request({ url: '/api/lux/admin/creators' });
+            const carolC = all.body.creators.find(x => x.code === 'CAROL');
+            const gone = await h.request({ method: 'DELETE', url: `/api/lux/admin/creators/${carolC.id}` });
+            assert.strictEqual(gone.status, 200, JSON.stringify(gone.body));
+            const list2 = await h.request({ url: '/api/lux/admin/creators' });
+            assert.ok(!list2.body.creators.some(x => x.code === 'CAROL'), 'creator deleted');
+            assert.ok(!list2.body.partners.some(x => x.name === 'Carol'), 'no longer partner');
+            const use = await h.request({ url: '/api/lux/creator-code', token: alice });
+            assert.strictEqual(use.body.active, null, 'supporters lose the deleted code');
+            const again = await h.request({ method: 'POST', url: '/api/lux/creator-code', token: alice, body: { code: 'CAROL' } });
+            assert.notStrictEqual(again.status, 200, 'deleted code does not work');
         } finally {
             Date.now = realNow;
         }

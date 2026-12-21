@@ -146,7 +146,8 @@ function attachStore(router, ctx) {
 
     // ------------------------------------------------------------------ state
     const ROTATION_DEFAULT = { size: 8, discount: 20 };
-    const state = { at: 0, loading: null, windows: new Map(), pool: new Set(), bundles: [], version: 0, rotation: { day: '', items: [] } };
+    const state = { at: 0, loading: null, windows: new Map(), pool: new Set(), bundles: [], added: new Map(), version: 0, rotation: { day: '', items: [] } };
+    const NEW_MS = 14 * 24 * 3600 * 1000;
 
     async function load(force) {
         const t = now();
@@ -186,6 +187,17 @@ function attachStore(router, ctx) {
                     limited: Boolean(r.limited),
                     active: Boolean(r.active)
                 }));
+                try {
+                    const [a] = await pool.query('SELECT item, added_at FROM lux_item_added');
+                    state.added = new Map(a.map((r) => [r.item, Number(r.added_at || 0)]));
+                } catch {
+                    state.added = new Map();
+                }
+                // a window or bundle that has started since: the mod must reload (items appear)
+                for (const x of [...windows.values(), ...state.bundles]) {
+                    if (x.startsAt && x.startsAt <= t) version = Math.max(version, x.startsAt);
+                    if (x.endsAt && x.endsAt <= t) version = Math.max(version, x.endsAt);
+                }
                 state.rotation = await rotationFor(T.day(t));
                 rotationDiscount = Number((await getSetting('rotation', ROTATION_DEFAULT)).discount) || 0;
                 version = Math.max(version, state.rotation.version || 0);
@@ -204,7 +216,7 @@ function attachStore(router, ctx) {
         const list = ctx.priceList();
         const t = now();
         return Object.keys(list).filter((i) => (i.startsWith('cosmetic:') || i.startsWith('emote:')) && list[i] > 0
-            && !state.windows.has(i) && t > 0);
+            && !state.windows.has(i) && !unreleased(i, t));
     }
 
     /** The rotation of a German day; picked (and stored) the first time somebody asks for it. */
@@ -241,10 +253,34 @@ function attachStore(router, ctx) {
     }
 
     // ------------------------------------------------------------------ offers
+    /**
+     * Not released yet = not shown anywhere (not even "not in the shop"): its sale window starts
+     * later, or it is a new item (first seen in the last 14 days) that only comes with bundles that
+     * have not started yet - it appears together with its bundle.
+     */
+    function unreleased(item, t = now()) {
+        const w = state.windows.get(item);
+        if (w && w.startsAt && t < w.startsAt) return true;
+        const bundles = state.bundles.filter((b) => b.active && b.items.includes(item));
+        if (!bundles.length || !bundles.every((b) => b.startsAt && t < b.startsAt)) return false;
+        if (w && w.startsAt && t >= w.startsAt) return false;
+        const added = state.added.get(item);
+        return added === undefined || added === 0 ? false : t - added < NEW_MS;
+    }
+
+    function hiddenItems(t = now()) {
+        const out = new Set();
+        for (const item of Object.keys(ctx.priceList())) if (unreleased(item, t)) out.add(item);
+        for (const w of state.windows.keys()) if (unreleased(w, t)) out.add(w);
+        for (const b of state.bundles) for (const i of b.items) if (unreleased(i, t)) out.add(i);
+        return [...out];
+    }
+
     /** What an item costs right now and until when, or null if it cannot be bought now. */
     function offer(item, t = now()) {
         const base = ctx.priceOf(item);
         if (base === null) return null;
+        if (unreleased(item, t)) return null;
         const w = state.windows.get(item);
         if (w && ((w.startsAt && t < w.startsAt) || (w.endsAt && t >= w.endsAt))) return null;
         const inRotation = state.rotation.day === T.day(t) && state.rotation.items.includes(item);
@@ -300,6 +336,7 @@ function attachStore(router, ctx) {
             rotation: { day: state.rotation.day, items: state.rotation.items.filter((i) => offer(i, t)), until: T.nextMidnight(t), discount: settings.discount },
             limited: Object.keys(offers).filter((i) => offers[i].limited),
             bundles,
+            hidden: hiddenItems(t),
             nextReset: T.nextMidnight(t),
             serverNow: t
         };
@@ -474,7 +511,10 @@ function attachStore(router, ctx) {
             await pool.query('INSERT INTO lux_rotation_days (day, item, pos, manual) VALUES (?, ?, ?, TRUE) ON CONFLICT (day, item) DO NOTHING RETURNING item',
                 [d, items[i], i]);
         }
-        await setSetting('rotation', await getSetting('rotation', ROTATION_DEFAULT), admin.username);
+        // "Save today" also takes the size/discount fields (without rolling again)
+        const cur = await getSetting('rotation', ROTATION_DEFAULT);
+        const next = { size: isInt(b.size, 0, 30) ? b.size : cur.size, discount: isInt(b.discount, 0, 90) ? b.discount : cur.discount };
+        await setSetting('rotation', next, admin.username);
         await audit(admin, 'lux_store.rotation.set', 'lux_store', d, items.join(' ').slice(0, 300));
         await load(true);
         res.json({ success: true, ...adminView() });

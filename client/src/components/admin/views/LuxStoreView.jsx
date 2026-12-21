@@ -145,7 +145,7 @@ export default function LuxStoreView() {
   }
   const saveRotation = async () => {
     try {
-      apply(await call('/api/lux/admin/store/rotation', { method: 'PUT', body: { day: d.today, items: rot } }))
+      apply(await call('/api/lux/admin/store/rotation', { method: 'PUT', body: { day: d.today, items: rot, size: Number(settings.size) || 0, discount: Number(settings.discount) || 0 } }))
       toast.success('Today\'s shop saved')
     } catch (e) { toast.error('Could not save', e.message) }
   }

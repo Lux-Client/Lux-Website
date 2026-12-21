@@ -450,10 +450,12 @@ async function main() {
         await h.request({ method: 'POST', url: '/api/lux/admin/credits/give', body: { name: 'Alice', amount: 5000 } });
         h.setSessionUser(null);
         await h.request({ method: 'POST', url: `/api/lux/admin/players/${BOB}/revoke`, body: { item: 'emote:floss' } });
-        const before = (await h.request({ url: '/api/lux/shop', token: alice })).body.credits;
+        const shopBefore = (await h.request({ url: '/api/lux/shop', token: alice })).body;
+        const before = shopBefore.credits;
         const gift = await h.request({ method: 'POST', url: '/api/lux/shop/gift', token: alice, body: { item: 'emote:floss', name: 'bob' } });
         assert.strictEqual(gift.status, 200, JSON.stringify(gift.body));
-        assert.strictEqual(gift.body.credits, before - 3000);
+        // full price, or less when it happens to be in today's daily shop
+        assert.strictEqual(gift.body.credits, before - shopBefore.prices['emote:floss']);
         const bobShop = await h.request({ url: '/api/lux/shop', token: bob });
         assert.ok(bobShop.body.owned.includes('emote:floss'), 'receiver owns it');
         const again = await h.request({ method: 'POST', url: '/api/lux/shop/gift', token: alice, body: { item: 'emote:floss', name: 'Bob' } });
@@ -591,6 +593,44 @@ async function main() {
             await h.pool.query('UPDATE lux_players SET bound_credits = 0, credits = 0 WHERE uuid = ?', [BOB]);
         } finally {
             Date.now = realNow;
+        }
+    });
+
+    await test('daily shop: unreleased items stay hidden, "Save today" keeps the new discount', async () => {
+        const T = require('../luxTime');
+        const realNow = Date.now;
+        let clock = T.dayStart('2026-12-28') + 10 * 3600 * 1000;
+        Date.now = () => clock;
+        await h.pool.query('UPDATE lux_tokens SET expires = ?', [4102444800000]);
+        try {
+            h.setSessionUser(admin);
+            // the partner items are new: they only come with their bundle
+            await h.pool.query("UPDATE lux_item_added SET added_at = ? WHERE item IN ('cosmetic:shield_partner_op', 'cosmetic:trail_partner_op')", [clock - 3600 * 1000]);
+            await h.pool.query("INSERT INTO lux_item_added (item, added_at) VALUES ('cosmetic:shield_partner_op', ?), ('cosmetic:trail_partner_op', ?) ON CONFLICT (item) DO NOTHING RETURNING item", [clock - 3600 * 1000, clock - 3600 * 1000]);
+            await h.pool.query("UPDATE lux_bundles SET starts_at = ?, updated_at = ? WHERE slug = 'partner-itzleobtw'", [clock + 3600 * 1000, clock]);
+            await luxRouter.luxStore.load(true);
+            let s = await h.request({ url: '/api/lux/shop', token: alice });
+            assert.strictEqual(s.status, 200, JSON.stringify(s.body));
+            for (const i of ['cosmetic:aura_firework_2026', 'cosmetic:shield_partner_op', 'cosmetic:trail_partner_op']) {
+                assert.ok(s.body.hidden.includes(i), i + ' hidden before release');
+                assert.ok(!(i in s.body.prices), i + ' not for sale');
+                assert.ok(!(i in (s.body.added || {})), i + ' no NEW badge');
+            }
+            clock += 2 * 3600 * 1000;
+            await luxRouter.luxStore.load(true);
+            s = await h.request({ url: '/api/lux/shop', token: alice });
+            assert.ok(!s.body.hidden.includes('cosmetic:shield_partner_op'), 'appears with its bundle');
+            assert.ok('cosmetic:shield_partner_op' in s.body.prices);
+            assert.ok(s.body.hidden.includes('cosmetic:aura_firework_2026'), 'aura waits for 02.01.');
+            // "Save today" also stores the discount
+            const put = await h.request({ method: 'PUT', url: '/api/lux/admin/store/rotation', body: { day: T.day(clock), items: [], size: 8, discount: 15 } });
+            assert.strictEqual(put.status, 200, JSON.stringify(put.body));
+            const adm = await h.request({ url: '/api/lux/admin/store' });
+            assert.strictEqual(adm.body.settings.discount, 15);
+        } finally {
+            Date.now = realNow;
+            await h.pool.query("UPDATE lux_bundles SET starts_at = NULL WHERE slug = 'partner-itzleobtw'");
+            await h.request({ method: 'PUT', url: '/api/lux/admin/store/settings', body: { size: 8, discount: 20 } });
         }
     });
 

@@ -973,11 +973,17 @@ function createLuxRouter(options = {}) {
         res.set('Cache-Control', 'no-store');
         const owned = await ownedSet(p.uuid);
         const extras = await store.shopExtras(owned);
+        // not released yet: no NEW badge / banner / popular entry for it either (owners still see theirs)
+        const hidden = new Set(extras.hidden.filter((i) => !owned.has(i)));
+        extras.hidden = [...hidden];
+        const st = await shopStats();
+        const stats = { ...st, added: Object.fromEntries(Object.entries(st.added || {}).filter(([i]) => !hidden.has(i))),
+            popular: (st.popular || []).filter((i) => !hidden.has(i)) };
         const active = await creators.activeUse(p.uuid);
         res.json({
             credits: Number(p.credits || 0) + Number(p.bound_credits || 0), bound: Number(p.bound_credits || 0),
             version: Math.max(prices.version, await store.version()), owned: [...owned],
-            freeShop: Boolean(p.free_shop_at), ...(await shopStats()), ...extras,
+            freeShop: Boolean(p.free_shop_at), ...stats, ...extras,
             creatorCode: active ? { code: active.code, creator: active.name, expiresAt: Number(active.expires_at) } : null
         });
     }));

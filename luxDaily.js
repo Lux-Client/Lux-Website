@@ -222,7 +222,20 @@ function attachDaily(router, ctx) {
         const days = await plan(p, s);
         const playMs = await playToday(p);
         const minPlayMs = Math.max(0, Number(s.minPlayMinutes) || 0) * 60000;
+        // yesterday's box for the mod's home screen bar: picked up (with what) or missed
+        const yday = T.addDays(today, -1);
+        const [yc] = await pool.query('SELECT reward FROM lux_daily_claims WHERE uuid = ? AND day = ?', [p.uuid, yday]);
+        let yesterday;
+        if (yc[0]) {
+            const got = parse(yc[0].reward) || {};
+            yesterday = { day: yday, claimed: true, reward: { coins: got.coins || 0, items: got.items || [], names: (got.items || []).map((x) => shop.itemName(x)) } };
+        } else {
+            const [yp] = await pool.query('SELECT reward FROM lux_daily_plan WHERE uuid = ? AND day = ?', [p.uuid, yday]);
+            const r = (yp[0] && parse(yp[0].reward)) || {};
+            yesterday = { day: yday, claimed: false, reward: { coins: r.coins || 0, items: r.items || [], names: (r.items || []).map((x) => shop.itemName(x)) } };
+        }
         return {
+            yesterday,
             day: today,
             claimed: days[0].claimed,
             canClaim: !days[0].claimed && playMs >= minPlayMs,

@@ -183,8 +183,10 @@ function attachCreators(router, ctx) {
 
     function milestoneReward(m, c) {
         const items = parse(c.items, []);
-        const item = Number.isInteger(m.partnerItem) ? items[m.partnerItem] : null;
-        return { credits: Number(m.credits) || 0, items: item ? [item] : [] };
+        // partnerItem: index into the creator's own partner cosmetics, or 'all'; items: the same cosmetics for every creator
+        const own = m.partnerItem === 'all' ? items : Number.isInteger(m.partnerItem) && items[m.partnerItem] ? [items[m.partnerItem]] : [];
+        const fixed = Array.isArray(m.items) ? m.items : [];
+        return { credits: Number(m.credits) || 0, items: [...new Set([...own, ...fixed])] };
     }
 
     async function checkMilestones(c, s) {
@@ -424,14 +426,16 @@ function attachCreators(router, ctx) {
         const isInt = (v, a, z) => Number.isInteger(v) && v >= a && v <= z;
         const ms = Array.isArray(b.milestones) ? b.milestones : [];
         const okM = (m) => m && /^[a-z0-9_-]{1,20}$/i.test(String(m.id)) && isInt(m.buyers, 1, 1000000) && isInt(m.count, 1, 200)
-            && isInt(m.credits || 0, 0, 100000) && (m.partnerItem === null || m.partnerItem === undefined || isInt(m.partnerItem, 0, 9));
+            && isInt(m.credits || 0, 0, 100000) && (m.partnerItem === null || m.partnerItem === undefined || m.partnerItem === 'all' || isInt(m.partnerItem, 0, 9))
+            && (m.items === undefined || (Array.isArray(m.items) && m.items.length <= 10 && m.items.every((i) => typeof i === 'string' && /^[a-z]+:[a-z0-9_]{1,64}$/.test(i))));
         if (!isInt(b.days, 1, 365) || !isInt(b.commission, 0, 50) || !isInt(b.monthlyCap, 0, 10000000) || ms.length > 20 || !ms.every(okM)) {
             throw new HttpError(400, 'Invalid settings.');
         }
         const value = {
             days: b.days, commission: b.commission, monthlyCap: b.monthlyCap,
             milestones: ms.map((m) => ({ id: String(m.id), buyers: m.buyers, count: m.count, credits: m.credits || 0,
-                partnerItem: Number.isInteger(m.partnerItem) ? m.partnerItem : null }))
+                partnerItem: Number.isInteger(m.partnerItem) || m.partnerItem === 'all' ? m.partnerItem : null,
+                items: Array.isArray(m.items) ? m.items : [] }))
         };
         await store.setSetting('creators', value, admin.username);
         await audit(admin, 'lux_creator.settings', 'lux_creator', 'settings', JSON.stringify(value).slice(0, 300));

@@ -24,7 +24,7 @@ function CreatorEdit({ c, items, onDone, onCancel }) {
     <div className="flex flex-col gap-4">
       <Field label="Creator code" hint="3-16 letters, numbers or _"><TextInput value={f.code} onChange={v => setF(p => ({ ...p, code: v.toUpperCase() }))} /></Field>
       <Field label="Commission % (empty = default)"><TextInput value={f.commission} onChange={v => setF(p => ({ ...p, commission: num(v) }))} /></Field>
-      <Field label="Partner cosmetics" hint="1st item = milestone 'partner item 0' (e.g. shield), 2nd = 'partner item 1' (e.g. trail). Give the partner the items himself under Lux Credits.">
+      <Field label="Partner cosmetics" hint="The 1st and 2nd cosmetic here are what milestones mean by '1st/2nd partner cosmetic'. Give the partner the items themselves under Lux Credits.">
         <ItemPicker items={items} value={f.items} onChange={v => setF(p => ({ ...p, items: v }))} />
       </Field>
       <Switch checked={f.active} onChange={v => setF(p => ({ ...p, active: v }))} label="Code active" />
@@ -76,7 +76,7 @@ export default function LuxCreatorsView() {
         method: 'PUT',
         body: {
           days: Number(s.days), commission: Number(s.commission), monthlyCap: Number(s.monthlyCap),
-          milestones: s.milestones.map(m => ({ id: m.id, buyers: Number(m.buyers), count: Number(m.count), credits: Number(m.credits || 0), partnerItem: m.partnerItem === '' || m.partnerItem === null || m.partnerItem === undefined ? null : Number(m.partnerItem) })),
+          milestones: s.milestones.map(m => ({ id: m.id, buyers: Number(m.buyers), count: Number(m.count), credits: Number(m.credits || 0), partnerItem: m.partnerItem === '' || m.partnerItem === null || m.partnerItem === undefined ? null : m.partnerItem === 'all' ? 'all' : Number(m.partnerItem), items: m.items || [] })),
         },
       })
       toast.success('Creator settings saved')
@@ -128,19 +128,36 @@ export default function LuxCreatorsView() {
           <Field label="Max coins per creator per month"><TextInput value={String(s.monthlyCap)} onChange={v => setS(p => ({ ...p, monthlyCap: num(v) }))} /></Field>
         </div>
         <div className="mt-4">
-          <Table columns={[{ label: 'Id' }, { label: 'Buyers needed' }, { label: 'Codes' }, { label: 'Coins per code' }, { label: 'Partner item # (empty = none)' }, { label: '' }]}>
+          <p className="mb-2 text-xs text-white/40">Each milestone creates redeem codes for the creator to give to viewers. A code can hold Lux Coins and cosmetics.</p>
+          <div className="flex flex-col gap-3">
             {s.milestones.map((m, i) => (
-              <Row key={i}>
-                <Cell><TextInput value={m.id} onChange={v => setM(i, 'id', v)} /></Cell>
-                <Cell><TextInput value={String(m.buyers)} onChange={v => setM(i, 'buyers', num(v))} /></Cell>
-                <Cell><TextInput value={String(m.count)} onChange={v => setM(i, 'count', num(v))} /></Cell>
-                <Cell><TextInput value={String(m.credits || 0)} onChange={v => setM(i, 'credits', num(v))} /></Cell>
-                <Cell><TextInput value={m.partnerItem === null || m.partnerItem === undefined ? '' : String(m.partnerItem)} onChange={v => setM(i, 'partnerItem', num(v))} /></Cell>
-                <Cell align="right"><Button size="sm" variant="subtle" icon={Trash2} onClick={() => setS(p => ({ ...p, milestones: p.milestones.filter((_, j) => j !== i) }))} /></Cell>
-              </Row>
+              <div key={i} className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <Field label="Name (id)"><TextInput value={m.id} onChange={v => setM(i, 'id', v)} /></Field>
+                  <Field label="Different buyers needed"><TextInput value={String(m.buyers)} onChange={v => setM(i, 'buyers', num(v))} /></Field>
+                  <Field label="Number of codes"><TextInput value={String(m.count)} onChange={v => setM(i, 'count', num(v))} /></Field>
+                  <Field label="Lux Coins per code"><TextInput value={String(m.credits || 0)} onChange={v => setM(i, 'credits', num(v))} /></Field>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <Field label="Creator's own partner cosmetic in each code" hint="Partner cosmetics are set per creator (Edit button above), e.g. OP's shield and trail.">
+                    <select className="w-full rounded-lg border border-white/10 bg-black/30 px-2 py-1.5 text-sm text-white"
+                      value={m.partnerItem === null || m.partnerItem === undefined ? '' : String(m.partnerItem)}
+                      onChange={e => setM(i, 'partnerItem', e.target.value === '' ? null : e.target.value === 'all' ? 'all' : Number(e.target.value))}>
+                      <option value="">None</option>
+                      <option value="0">1st partner cosmetic (e.g. shield)</option>
+                      <option value="1">2nd partner cosmetic (e.g. trail)</option>
+                      <option value="all">All partner cosmetics</option>
+                    </select>
+                  </Field>
+                  <Field label="Same cosmetics for every creator (optional)">
+                    <ItemPicker items={items} value={m.items || []} onChange={v => setM(i, 'items', v)} />
+                  </Field>
+                </div>
+                <div className="mt-2 flex justify-end"><Button size="sm" variant="subtle" icon={Trash2} onClick={() => setS(p => ({ ...p, milestones: p.milestones.filter((_, j) => j !== i) }))}>Remove</Button></div>
+              </div>
             ))}
-          </Table>
-          <Button className="mt-3" icon={Award} onClick={() => setS(p => ({ ...p, milestones: [...p.milestones, { id: `m${Date.now() % 100000}`, buyers: 200, count: 20, credits: 500, partnerItem: null }] }))}>Add milestone</Button>
+          </div>
+          <Button className="mt-3" icon={Award} onClick={() => setS(p => ({ ...p, milestones: [...p.milestones, { id: `m${Date.now() % 100000}`, buyers: 200, count: 20, credits: 500, partnerItem: null, items: [] }] }))}>Add milestone</Button>
         </div>
       </Panel>
 

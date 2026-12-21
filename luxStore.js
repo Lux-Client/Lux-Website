@@ -417,6 +417,55 @@ function attachStore(router, ctx) {
         res.json({ ok: true, credits: bal.credits + bal.bound, bound: bal.bound, given, owned: [...after] });
     }));
 
+    // ------------------------------------------------------------------ bundles: gift
+    // Same as buying, but the pieces go to another player (Minecraft name). The price is what the
+    // receiver is still missing; only normal coins (bound daily coins stay with their account).
+    router.post('/shop/bundle/gift', wrap(async (req, res) => {
+        const p = await requireMod(req);
+        await load();
+        const id = Number(req.body && req.body.id);
+        const name = String((req.body && req.body.name) || '').trim();
+        const b = state.bundles.find((x) => x.id === id);
+        if (!b) throw new HttpError(404, 'This bundle is not available.');
+        if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) throw new HttpError(400, 'Invalid Minecraft name.');
+        const [found] = await pool.query(
+            'SELECT uuid, name FROM lux_players WHERE LOWER(name) = ? AND last_seen > 0 ORDER BY last_seen DESC LIMIT 1',
+            [name.toLowerCase()]
+        );
+        const to = found[0];
+        if (!to) throw new HttpError(404, `${name} does not use Lux Client.`);
+        if (to.uuid === p.uuid) throw new HttpError(400, 'You cannot gift something to yourself.');
+        const v = bundleView(b, await ctx.ownedSet(to.uuid));
+        if (!v.available) throw new HttpError(404, 'This bundle is not available.');
+        if (v.owned || v.price <= 0) throw new HttpError(400, `${to.name} already has everything in this bundle.`);
+        const paid = await spend(p.uuid, v.price, { allowBound: false });
+        const t = now();
+        const given = [];
+        for (const piece of v.items.filter((x) => !x.owned)) {
+            const [ins] = await pool.query(
+                'INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid',
+                [to.uuid, piece.item, Math.round((piece.value * v.price) / Math.max(1, v.rest)), 'gift', t]
+            );
+            if (ins.rows && ins.rows.length) {
+                given.push(piece.item);
+                await pool.query(
+                    'INSERT INTO lux_gifts (from_uuid, from_name, to_uuid, item, price, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                    [p.uuid, p.name, to.uuid, piece.item, 0, t]
+                );
+            }
+        }
+        let bal = { credits: paid.credits, bound: paid.bound };
+        if (given.length === 0) {
+            bal = await refund(p.uuid, paid);
+            throw new HttpError(400, `${to.name} already has everything in this bundle.`);
+        }
+        await ctx.logCredits(p.uuid, -v.price, bal.credits + bal.bound, `gift bundle ${v.name} to ${to.name}`, 'shop');
+        if (ctx.onPurchase) await ctx.onPurchase(p, `bundle:${v.id}`, paid.unbound);
+        if (ctx.resetStats) ctx.resetStats();
+        if (ctx.bumpRev) await ctx.bumpRev([to.uuid]);
+        res.json({ ok: true, credits: bal.credits + bal.bound, bound: bal.bound, to: to.name, given });
+    }));
+
     // ------------------------------------------------------------------ admin
     function adminView() {
         return {

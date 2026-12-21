@@ -1647,7 +1647,8 @@ function createLuxRouter(options = {}) {
     const store = attachStore(router, {
         priceOf, priceList, loadPrices, requireMod, requireAdmin, audit, wrap, HttpError, logCredits, resetStats,
         ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },
-        onPurchase: (player, item, unbound) => creators.onPurchase(player, item, unbound)
+        onPurchase: (player, item, unbound) => creators.onPurchase(player, item, unbound),
+        bumpRev
     });
     creators = attachCreators(router, {
         requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, resetStats,

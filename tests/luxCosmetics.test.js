@@ -675,6 +675,14 @@ async function main() {
             assert.strictEqual(buy.status, 200, JSON.stringify(buy.body));
             assert.strictEqual(buy.body.credits, 20000 - b.price);
             assert.ok(buy.body.owned.includes('cosmetic:firework_wings_2026'));
+            // Gift the same bundle to Bob: only normal coins, Bob gets the pieces and a gift pop-up each.
+            const giftB = await h.request({ method: 'POST', url: '/api/lux/shop/bundle/gift', token: alice, body: { id: b.id, name: 'Bob' } });
+            assert.strictEqual(giftB.status, 200, JSON.stringify(giftB.body));
+            assert.ok(giftB.body.given.includes('cosmetic:firework_wings_2026'));
+            const again = await h.request({ method: 'POST', url: '/api/lux/shop/bundle/gift', token: alice, body: { id: b.id, name: 'Bob' } });
+            assert.strictEqual(again.status, 400, 'Bob has everything now');
+            const self = await h.request({ method: 'POST', url: '/api/lux/shop/bundle/gift', token: alice, body: { id: b.id, name: 'Alice' } });
+            assert.strictEqual(self.status, 400);
             // After the window the aura is gone from the shop.
             clock = T.dayStart('2027-01-10') + 1000;
             await luxRouter.luxStore.load(true);

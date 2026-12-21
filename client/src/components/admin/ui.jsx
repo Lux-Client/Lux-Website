@@ -232,6 +232,7 @@ export function SearchField({ value, onChange, placeholder = 'Search…' }) {
         value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
         className="w-full rounded-xl border border-white/[0.08] bg-white/[0.035] py-2 pl-9 pr-8 text-xs text-white outline-none transition placeholder:text-white/20 focus:border-primary/40 focus:ring-2 focus:ring-primary/10"
       />
       {value && (
@@ -318,7 +319,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto p-4 sm:items-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className={cn('relative w-full rounded-2xl border border-white/[0.1] bg-[#111111] shadow-2xl', width)}>
         <header className="flex items-start justify-between gap-4 border-b border-white/[0.06] px-5 py-4">

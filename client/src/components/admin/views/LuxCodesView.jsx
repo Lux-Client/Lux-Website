@@ -54,6 +54,10 @@ export function ItemPicker({ items, value, onChange }) {
     .filter(i => !value.includes(i.item))
     .filter(i => !q || `${i.name} ${i.item} ${i.category}`.toLowerCase().includes(q.toLowerCase()))
     .slice(0, 40), [items, value, q])
+  const pick = id => {
+    if (!value.includes(id)) onChange([...value, id])
+    setQ('')
+  }
   return (
     <div className="flex flex-col gap-2">
       {value.length > 0 && (
@@ -75,7 +79,10 @@ export function ItemPicker({ items, value, onChange }) {
             <button
               key={i.item}
               type="button"
-              onClick={() => { onChange([...value, i.item]); setQ('') }}
+              // on touch devices the tap is taken on pointer down: when the keyboard closes the
+              // modal moves, and the later click would land somewhere else (iPad Safari)
+              onPointerDown={e => { e.preventDefault(); pick(i.item) }}
+              onClick={() => pick(i.item)}
               className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-xs hover:bg-white/[0.05]"
             >
               <span><span className="font-semibold text-white">{i.name}</span> <span className="font-mono text-[10px] text-white/25">{i.item}</span></span>

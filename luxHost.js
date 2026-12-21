@@ -280,18 +280,18 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         const name = nameFromAddress(hs.address);
         const world = name ? worlds.get(name) : null;
         if (!world) {
-            offline(socket, hs, name ? 'Diese Welt ist gerade nicht online.' : 'Unbekannte Adresse.');
+            offline(socket, hs, name ? 'This world is not online right now.' : 'Unknown address.');
             return;
         }
         if (world.players.size >= MAX_PLAYERS_PER_WORLD) {
-            offline(socket, hs, 'Diese Welt ist voll.');
+            offline(socket, hs, 'This world is full.');
             return;
         }
         socket.pause();
         const id = crypto.randomBytes(8).toString('hex');
         const timer = setTimeout(() => {
             pending.delete(id);
-            offline(socket, hs, 'Der Host antwortet nicht.');
+            offline(socket, hs, 'The host is not responding.');
         }, OPEN_TIMEOUT_MS);
         pending.set(id, { world, player: socket, buffered, timer });
         world.control.write(`OPEN ${id}\n`);

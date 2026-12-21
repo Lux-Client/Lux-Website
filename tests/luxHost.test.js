@@ -122,7 +122,7 @@ async function main() {
         const got = [];
         p.on('data', (d) => got.push(d));
         p.write(handshake('bob.host.pluginhub.de', 2));
-        await waitFor(() => Buffer.concat(got).toString().includes('nicht online'));
+        await waitFor(() => Buffer.concat(got).toString().includes('not online'));
         p.destroy();
     });
 

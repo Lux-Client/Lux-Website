@@ -247,6 +247,9 @@ function attachCreators(router, ctx) {
             const view = {
                 id: m.id, buyers: m.buyers, count: m.count, credits: reward.credits,
                 items: reward.items, names: reward.items.map((i) => shop.itemName(i)),
+                // the milestone wants one of the creator's own partner cosmetics, but none is assigned (admin: Creators > Edit)
+                missingPartnerItem: m.partnerItem !== null && m.partnerItem !== undefined
+                    && !(m.partnerItem === 'all' ? parse(c.items, []).length : parse(c.items, [])[m.partnerItem]),
                 reached: Boolean(r), reachedAt: r ? Number(r.reached_at) : null
             };
             if (r && withCodes) {

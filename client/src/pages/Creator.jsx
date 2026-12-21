@@ -217,7 +217,15 @@ function Milestones({ c }) {
         return (
           <div key={m.id} className={`rounded-2xl border p-4 ${m.reached ? 'border-emerald-500/20 bg-emerald-500/[0.05]' : 'border-white/5 bg-black/30'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-semibold text-white">{m.buyers} buyers → {m.count}× {m.credits ? `${fmt(m.credits)} Lux Coins` : ''}{m.credits && m.names.length ? ' + ' : ''}{m.names.join(', ')}</p>
+              <div>
+                <p className="font-semibold text-white">{fmt(m.buyers)} buyers</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {m.credits > 0 && <span className="rounded-lg bg-primary/15 px-2.5 py-1 text-xs font-bold text-primary">{m.count}× {fmt(m.credits)} Lux Coins</span>}
+                  {m.names.map(n => <span key={n} className="rounded-lg bg-white/10 px-2.5 py-1 text-xs font-bold text-white">{m.count}× {n}</span>)}
+                  {m.missingPartnerItem && <span className="rounded-lg bg-amber-500/10 px-2.5 py-1 text-xs text-amber-300">{m.count}× your partner cosmetic (not assigned yet)</span>}
+                </div>
+                <p className="mt-1 text-[11px] text-gray-500">{m.count} giveaway codes, each code gives everything listed.</p>
+              </div>
               {m.reached ? <span className="text-xs font-bold text-emerald-300">Reached {date(m.reachedAt)}</span> : <span className="text-xs text-gray-500">{fmt(c.buyers)} / {fmt(m.buyers)}</span>}
             </div>
             {!m.reached && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>}

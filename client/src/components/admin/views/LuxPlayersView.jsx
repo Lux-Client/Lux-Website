@@ -208,12 +208,11 @@ export default function LuxPlayersView() {
                   <Badge tone={player.online ? 'success' : 'neutral'}>{player.online ? 'Online' : 'Offline'}</Badge>
                   {player.account && <Badge tone="info">Website: {player.account}</Badge>}
                   {player.socialBan && <Badge tone="danger">Banned from friends & chat</Badge>}
-                  {player.freeShopAt && <Badge tone="success">Whole shop free (playtime)</Badge>}
+                  {player.freeShopAt && <Badge tone="success">Whole shop free (code)</Badge>}
                 </div>
                 <p className="mt-0.5 font-mono text-[11px] text-white/30">{player.uuid} · last seen {ago(player.lastSeen)}</p>
                 <p className="mt-0.5 text-[11px] text-white/40">
-                  Playtime {days(player.playtime)}
-                  {player.freeShopAt ? ` · shop free since ${ago(player.freeShopAt)}` : player.freeShopAfter ? ` · shop free at ${days(player.freeShopAfter)}` : ''}
+                  Total playtime {days(player.playtime)}
                 </p>
               </div>
               <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/10 px-4 py-2">

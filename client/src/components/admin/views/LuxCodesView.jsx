@@ -179,7 +179,7 @@ function CodeForm({ items, initial, onDone, onCancel }) {
           <Field label="Items" hint="Items the player already owns are skipped. Items that are not for sale work too (exclusive code cosmetics).">
             <ItemPicker items={items} value={f.items} onChange={v => set('items', v)} />
           </Field>
-          <Switch checked={f.freeShop} onChange={v => set('freeShop', v)} label="Whole shop for free" description="Unlocks every cosmetic, emote and name style, like the playtime reward." />
+          <Switch checked={f.freeShop} onChange={v => set('freeShop', v)} label="Whole shop for free" description="Unlocks every cosmetic, emote and name style." />
         </div>
       </div>
 

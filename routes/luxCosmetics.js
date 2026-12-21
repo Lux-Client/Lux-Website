@@ -1461,7 +1461,6 @@ function createLuxRouter(options = {}) {
             nameStyle: parse(p.name_style),
             socialBan,
             playtime: Number(p.playtime_ms || 0),
-            freeShopAfter: p.free_shop_ms === null || p.free_shop_ms === undefined ? null : Number(p.free_shop_ms),
             freeShopAt: p.free_shop_at ? Number(p.free_shop_at) : null,
             cape: parse(p.cape),
             owned: owned.map((o) => ({ item: o.item, price: Number(o.price), source: o.source, at: Number(o.acquired_at) })),

@@ -655,6 +655,12 @@ async function main() {
             const c = list.body.creators.find((x) => x.code === 'CAROL');
             assert.ok(c);
             await h.request({ method: 'PUT', url: `/api/lux/admin/creators/${c.id}`, body: { items: ['cosmetic:shield_partner_op', 'cosmetic:trail_partner_op'] } });
+            // the partner owns its partner cosmetics for free; everybody else can buy them alone or as bundle
+            const [carolOwned] = await h.pool.query("SELECT item FROM lux_owned WHERE uuid = 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0' AND source = 'partner'");
+            assert.deepStrictEqual(carolOwned.map((r) => r.item).sort(), ['cosmetic:shield_partner_op', 'cosmetic:trail_partner_op']);
+            const forSale = await h.request({ url: '/api/lux/shop', token: alice });
+            const leo = forSale.body.bundles.find((x) => x.slug === 'partner-itzleobtw');
+            assert.ok(leo && leo.name === 'ItzLeoBTW Bundle' && leo.price < leo.original, JSON.stringify(forSale.body.bundles));
             await h.request({ method: 'PUT', url: '/api/lux/admin/creators-settings', body: {
                 days: 14, commission: 10, monthlyCap: 10000,
                 milestones: [{ id: 'm1', buyers: 1, count: 3, credits: 100 }, { id: 'm2', buyers: 2, count: 2, credits: 0, partnerItem: 0 }]

@@ -176,6 +176,22 @@ function attachCreators(router, ctx) {
         await checkMilestones(c, s);
     }
 
+    /** A partner owns its own partner cosmetics for free (others buy them in the shop). */
+    async function grantPartnerItems(uuid, items) {
+        let given = 0;
+        for (const item of items || []) {
+            if (!shop.ITEM_RE.test(item)) continue;
+            const [ins] = await pool.query(
+                'INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid',
+                [uuid, item, 'partner', now()]
+            );
+            if (ins.rows && ins.rows.length) given++;
+        }
+        if (given && ctx.resetStats) ctx.resetStats();
+        if (given && ctx.bumpRev) await ctx.bumpRev(uuid);
+        return given;
+    }
+
     async function buyerCount(creatorId) {
         const [rows] = await pool.query('SELECT COUNT(DISTINCT buyer) AS n FROM lux_creator_sales WHERE creator_id = ?', [creatorId]);
         return Number(rows[0].n || 0);
@@ -387,6 +403,7 @@ function attachCreators(router, ctx) {
         } else if (ex[0]) {
             await pool.query('UPDATE lux_creators SET active = ? WHERE uuid = ?', [partner, p.uuid]);
         }
+        if (partner && ex[0]) await grantPartnerItems(p.uuid, parse(ex[0].items, []));
         if (ctx.bumpRev) await ctx.bumpRev(p.uuid);
         await audit(admin, partner ? 'lux_partner.add' : 'lux_partner.remove', 'lux_player', p.uuid, p.name);
         res.json({ success: true });
@@ -414,6 +431,8 @@ function attachCreators(router, ctx) {
             const items = (Array.isArray(b.items) ? b.items : []).map(String);
             if (items.length > 10 || !items.every((i) => shop.ITEM_RE.test(i))) throw new HttpError(400, 'Invalid items.');
             await pool.query('UPDATE lux_creators SET items = ? WHERE id = ?', [JSON.stringify(items), id]);
+            const [pl] = await pool.query('SELECT partner FROM lux_players WHERE uuid = ?', [rows[0].uuid]);
+            if (pl[0] && pl[0].partner) await grantPartnerItems(rows[0].uuid, items);
         }
         if (b.active !== undefined) await pool.query('UPDATE lux_creators SET active = ? WHERE id = ?', [b.active === true, id]);
         await audit(admin, 'lux_creator.update', 'lux_creator', id, JSON.stringify(b).slice(0, 300));

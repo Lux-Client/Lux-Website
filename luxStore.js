@@ -92,6 +92,12 @@ async function createStoreTables(connection) {
             JSON.stringify(['cosmetic:aura_firework_2026', 'cosmetic:firework_wings_2026', 'cosmetic:shield_firework_2026']),
             start, end, 1, 1]
     );
+    // Partner bundle: the partner's shield and trail together, with the usual bundle discount
+    await connection.query(
+        `INSERT INTO lux_bundles (slug, name, items, discount, starts_at, ends_at, limited, active, created_at, updated_at)
+         VALUES (?, ?, ?, 20, NULL, NULL, FALSE, TRUE, ?, ?) ON CONFLICT (slug) DO NOTHING RETURNING id`,
+        ['partner-itzleobtw', 'ItzLeoBTW Bundle', JSON.stringify(['cosmetic:shield_partner_op', 'cosmetic:trail_partner_op']), 1, 1]
+    );
 }
 
 function parseList(text) {

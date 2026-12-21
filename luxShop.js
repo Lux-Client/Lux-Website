@@ -165,17 +165,17 @@ const PRICES = {
     'cosmetic:trail_diamonds': 3000, 'cosmetic:trail_gold': 2500, 'cosmetic:trail_emeralds': 3000,
     'cosmetic:trail_flowers': 2000, 'cosmetic:trail_cookies': 1500, 'cosmetic:trail_tnt': 3500,
     // Limited Edition 2026 (sold only in its sale window, see lux_item_windows)
-    'cosmetic:aura_firework_2026': 4000
+    'cosmetic:aura_firework_2026': 4000,
+    // partner cosmetics: for sale to everybody, the partner gets them for free (luxCreators)
+    'cosmetic:shield_partner_op': 3000, 'cosmetic:trail_partner_op': 3000
 };
 
-/* Items that exist but are never sold on their own: bundle-only pieces and partner cosmetics.
+/* Items that exist but are never sold on their own: bundle-only pieces.
    They can be given by bundles, redeem codes and admins. The number is the value a bundle
    uses to work out its "worth" (crossed-out price). */
 const EXCLUSIVE = {
     'cosmetic:firework_wings_2026': 6000,
-    'cosmetic:shield_firework_2026': 3000,
-    'cosmetic:shield_partner_op': 3000,
-    'cosmetic:trail_partner_op': 3000
+    'cosmetic:shield_firework_2026': 3000
 };
 
 const ITEM_RE = /^(cosmetic|emote):[a-z0-9_]{1,32}$|^name:(color:[1-7]|anim:[1-4]|bold|line)$|^line:(color:[1-7]|anim:[1-4]|bold)$/;

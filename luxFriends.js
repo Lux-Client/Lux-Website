@@ -32,6 +32,7 @@ const pool = require('./database');
 const { getStorage } = require('./storage');
 const servers = require('./luxServers');
 
+const T = require('./luxTime');
 const ONLINE_MS = 45 * 1000;
 // Friend cap (both sides). 200 keeps lists and the online poll cheap; change it here.
 const MAX_FRIENDS = 200;
@@ -810,6 +811,45 @@ function attachFriends(router, ctx) {
     }));
 
     // ------------------------------------------------------------------ requests
+
+    // Profile card in the mod (look at a Lux player + key): public stats and the friendship state.
+    // The streak only shows while it is running and when the player did not hide it from the leaderboard.
+    router.get('/friends/profile/:uuid', limiter(60), wrap(async (req, res) => {
+        const me = await requireMod(req);
+        const uuid = String(req.params.uuid || '').replace(/-/g, '').toLowerCase();
+        if (!/^[0-9a-f]{32}$/.test(uuid)) throw new HttpError(400, 'Invalid player.');
+        const [rows] = await pool.query(
+            'SELECT uuid, name, created_at, last_seen, playtime_ms, daily_streak, daily_best, daily_last, lb_hidden, partner FROM lux_players WHERE uuid = ?',
+            [uuid]
+        );
+        const p = rows[0];
+        if (!p) throw new HttpError(404, 'This player does not use Lux Client.');
+        const [[own]] = await pool.query('SELECT COUNT(*) AS n FROM lux_owned WHERE uuid = ?', [uuid]);
+        const today = T.day(now());
+        const running = p.daily_last && p.daily_last >= T.addDays(today, -1);
+        let friend = 'none';
+        if (uuid === me.uuid) friend = 'self';
+        else if (await areFriends(me.uuid, uuid)) friend = 'friend';
+        else if (await blocked(me.uuid, uuid)) friend = 'blocked';
+        else {
+            const [out] = await pool.query('SELECT 1 AS ok FROM lux_friend_requests WHERE from_uuid = ? AND to_uuid = ?', [me.uuid, uuid]);
+            const [inc] = await pool.query('SELECT 1 AS ok FROM lux_friend_requests WHERE from_uuid = ? AND to_uuid = ?', [uuid, me.uuid]);
+            friend = out.length ? 'outgoing' : inc.length ? 'incoming' : 'none';
+        }
+        res.set('Cache-Control', 'no-store');
+        res.json({
+            uuid,
+            name: p.name,
+            partner: Boolean(p.partner),
+            online: Number(p.last_seen) >= now() - ONLINE_MS,
+            since: Number(p.created_at) || null,
+            playtimeMs: Number(p.playtime_ms) || 0,
+            streak: p.lb_hidden ? null : (running ? Number(p.daily_streak) || 0 : 0),
+            bestStreak: p.lb_hidden ? null : Number(p.daily_best) || 0,
+            cosmetics: Number(own ? own.n : 0),
+            friend
+        });
+    }));
 
     router.post('/friends/request', actionLimiter, wrap(async (req, res) => {
         const me = await requireSocial(req);

@@ -237,6 +237,20 @@ async function main() {
         assert.strictEqual(offline.status, 400, 'world not online');
     });
 
+    await test('profile card shows stats and the friendship state', async () => {
+        const self = await api(alice, 'GET', `/friends/profile/${ALICE}`);
+        assert.strictEqual(self.status, 200);
+        assert.strictEqual(self.body.friend, 'self');
+        assert.strictEqual(self.body.name, 'Alice');
+        const other = await api(alice, 'GET', `/friends/profile/${BOB}`);
+        assert.strictEqual(other.status, 200);
+        assert.strictEqual(other.body.name, 'Bob');
+        assert.ok(['friend', 'none', 'outgoing', 'incoming'].includes(other.body.friend), other.body.friend);
+        assert.strictEqual(typeof other.body.playtimeMs, 'number');
+        const missing = await api(alice, 'GET', '/friends/profile/0123456789abcdef0123456789abcdef');
+        assert.strictEqual(missing.status, 404);
+    });
+
     await test('mute is remembered, block ends the friendship and stops requests', async () => {
         await api(alice, 'POST', '/friends/mute', { uuid: CAROL, muted: true });
         let a = await api(alice, 'GET', '/friends');

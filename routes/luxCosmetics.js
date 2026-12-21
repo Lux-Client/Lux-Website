@@ -18,6 +18,10 @@ const pool = require('../database');
 const shop = require('../luxShop');
 const { attachFriends } = require('../luxFriends');
 const { attachRedeem } = require('../luxRedeem');
+const { attachStore } = require('../luxStore');
+const { attachDaily } = require('../luxDaily');
+const { attachCreators } = require('../luxCreators');
+const luxTime = require('../luxTime');
 
 const TOKEN_DAYS = 30;
 /** How long a player counts as "playing with Lux" (the mod pings every 2 minutes). */
@@ -44,10 +48,8 @@ const EMOTE_MS = 10 * 60 * 1000;
 const PLAYTIME_GAP_MS = 30 * 1000;
 /** Collected playtime is written to the database this often. */
 const PLAYTIME_FLUSH_MS = 60 * 1000;
-/** Playtime after which the whole shop becomes free, rolled once per player in this range. */
-const FREE_SHOP_MIN_MS = 5 * 24 * 3600 * 1000;
-const FREE_SHOP_MAX_MS = 28 * 24 * 3600 * 1000;
-/** Pseudo item of the "gift" that tells the mod the whole shop is now free. */
+/** Pseudo item of the "gift" that tells the mod the whole shop is now free (only from redeem codes since 2026-12-21;
+    the playtime unlock was replaced by daily rewards). */
 const FREE_SHOP_ITEM = 'shop:all';
 
 const UUID_RE = /^[0-9a-f]{32}$/;
@@ -150,8 +152,6 @@ function createLuxRouter(options = {}) {
     const lookupName = options.lookupName || mojangLookup;
     const fetchSkin = options.fetchSkin || ((name) => mojangSkin(name, lookupName));
     const allowOffline = options.allowOffline ?? process.env.LUX_ALLOW_OFFLINE === 'true';
-    const rollFreeShop = options.rollFreeShop
-        || (() => FREE_SHOP_MIN_MS + crypto.randomInt(0, (FREE_SHOP_MAX_MS - FREE_SHOP_MIN_MS) / 60000 + 1) * 60000);
     const imageDir = options.imageDir || path.join(
         process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(__dirname, '..', 'data'),
         'lux-capes'
@@ -351,7 +351,7 @@ function createLuxRouter(options = {}) {
         return set;
     }
 
-    // ------------------------------------------------------------------ playtime -> free shop
+    // ------------------------------------------------------------------ playtime (total and today, for daily rewards)
     /* The mod polls /live about every 1.5 s while it is in a world. The time between two polls of
        the same account counts as playtime (gaps over PLAYTIME_GAP_MS do not), so two games open
        at once do not count double. Kept in memory and written to the database once a minute. */
@@ -394,12 +394,13 @@ function createLuxRouter(options = {}) {
             if (t - e.last > PLAYTIME_GAP_MS) playtime.delete(uuid);
             if (ms <= 0) continue;
             try {
-                const [upd] = await pool.query(
-                    'UPDATE lux_players SET playtime_ms = playtime_ms + ?, free_shop_ms = COALESCE(free_shop_ms, ?) WHERE uuid = ? RETURNING playtime_ms, free_shop_ms, free_shop_at',
-                    [ms, rollFreeShop(), uuid]
+                const today = luxTime.day(t);
+                await pool.query(
+                    `UPDATE lux_players SET playtime_ms = playtime_ms + ?,
+                     day_play_ms = CASE WHEN day_play_date = ? THEN day_play_ms + ? ELSE ? END, day_play_date = ?
+                     WHERE uuid = ? RETURNING uuid`,
+                    [ms, today, ms, ms, today, uuid]
                 );
-                const r = upd.rows[0];
-                if (r && !r.free_shop_at && Number(r.playtime_ms) >= Number(r.free_shop_ms)) await unlockFreeShop(uuid);
             } catch (err) {
                 const back = playtime.get(uuid);
                 if (back) back.pending += ms; // next round
@@ -671,7 +672,8 @@ function createLuxRouter(options = {}) {
         return {
             uuid: p.uuid, name: p.name, cape, nameStyle: parse(p.name_style),
             cosmetics: parse(p.cosmetics), capeReview, linked: p.linked || null,
-            credits: Number(p.credits || 0), rev: Number(p.rev || 0),
+            credits: Number(p.credits || 0) + Number(p.bound_credits || 0), bound: Number(p.bound_credits || 0),
+            partner: Boolean(p.partner), rev: Number(p.rev || 0),
             gifts: await unseenGifts(p.uuid)
         };
     }
@@ -822,7 +824,7 @@ function createLuxRouter(options = {}) {
         const out = {};
         if (uuids.length) {
             const [rows] = await pool.query(
-                `SELECT uuid, name, cape, name_style, cosmetics, rev, free_shop_at FROM lux_players WHERE last_seen > ? AND uuid IN (${uuids.map(() => '?').join(',')})`,
+                `SELECT uuid, name, cape, name_style, cosmetics, rev, free_shop_at, partner FROM lux_players WHERE last_seen > ? AND uuid IN (${uuids.map(() => '?').join(',')})`,
                 [now() - ONLINE_MS, ...uuids]
             );
             const capes = rows.map((r) => parse(r.cape));
@@ -856,6 +858,7 @@ function createLuxRouter(options = {}) {
                     cape: publicCape(capes[i], approved),
                     nameStyle: safe(cleanNameStyle, parse(r.name_style), owned),
                     cosmetics: safe(cleanCosmetics, parse(r.cosmetics), owned),
+                    partner: Boolean(r.partner),
                     rev: Number(r.rev || 0)
                 };
             });
@@ -952,7 +955,8 @@ function createLuxRouter(options = {}) {
         }
         await loadPrices();
         res.set('Cache-Control', 'no-store');
-        res.json({ players: out, now: t, shop: prices.version, aliases });
+        // shop: changes with prices, rotation, limited windows, bundles and at German midnight (new daily shop)
+        res.json({ players: out, now: t, shop: Math.max(prices.version, await store.version()), aliases });
     }));
 
     // ------------------------------------------------------------------ mod: Lux Credits shop
@@ -967,9 +971,14 @@ function createLuxRouter(options = {}) {
         const p = await requireMod(req);
         await loadPrices();
         res.set('Cache-Control', 'no-store');
+        const owned = await ownedSet(p.uuid);
+        const extras = await store.shopExtras(owned);
+        const active = await creators.activeUse(p.uuid);
         res.json({
-            credits: Number(p.credits || 0), prices: priceList(), version: prices.version, owned: [...(await ownedSet(p.uuid))],
-            freeShop: Boolean(p.free_shop_at), ...(await shopStats())
+            credits: Number(p.credits || 0) + Number(p.bound_credits || 0), bound: Number(p.bound_credits || 0),
+            version: Math.max(prices.version, await store.version()), owned: [...owned],
+            freeShop: Boolean(p.free_shop_at), ...(await shopStats()), ...extras,
+            creatorCode: active ? { code: active.code, creator: active.name, expiresAt: Number(active.expires_at) } : null
         });
     }));
 
@@ -986,7 +995,8 @@ function createLuxRouter(options = {}) {
         const item = String((req.body && req.body.item) || '');
         const name = String((req.body && req.body.name) || '').trim();
         await loadPrices();
-        const pr = shop.ITEM_RE.test(item) ? priceOf(item) : null;
+        const offer = shop.ITEM_RE.test(item) ? store.offer(item) : null;
+        const pr = offer ? offer.price : null;
         if (pr === null) throw new HttpError(404, 'This is not for sale.');
         if (pr === 0) throw new HttpError(400, 'This is free for everybody - no need to gift it.');
         if (!/^[A-Za-z0-9_]{1,16}$/.test(name)) throw new HttpError(400, 'Invalid Minecraft name.');
@@ -998,19 +1008,15 @@ function createLuxRouter(options = {}) {
         if (!to) throw new HttpError(404, `${name} does not use Lux Client.`);
         if (to.uuid === p.uuid) throw new HttpError(400, 'You cannot gift something to yourself.');
         if ((await ownedSet(to.uuid)).has(item)) throw new HttpError(400, `${to.name} already has this.`);
-        const [upd] = await pool.query(
-            'UPDATE lux_players SET credits = credits + ? WHERE uuid = ? AND credits >= ? RETURNING credits',
-            [-pr, p.uuid, pr]
-        );
-        if (!upd.rows || upd.rows.length === 0) throw new HttpError(400, 'Not enough Lux Credits.');
-        let credits = Number(upd.rows[0].credits);
+        // gifts only with normal coins: bound daily-reward coins stay with the account that earned them
+        const paid = await store.spend(p.uuid, pr, { allowBound: false });
+        const credits = paid.credits + paid.bound;
         const [ins] = await pool.query(
             'INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid',
             [to.uuid, item, pr, 'gift', now()]
         );
         if (!ins.rows || ins.rows.length === 0) {
-            const [back] = await pool.query('UPDATE lux_players SET credits = credits + ? WHERE uuid = ? RETURNING credits', [pr, p.uuid]);
-            credits = Number(back.rows[0].credits);
+            await store.refund(p.uuid, paid);
             throw new HttpError(400, `${to.name} already has this.`);
         }
         await pool.query(
@@ -1018,6 +1024,7 @@ function createLuxRouter(options = {}) {
             [p.uuid, p.name, to.uuid, item, pr, now()]
         );
         await logCredits(p.uuid, -pr, credits, `gift ${item} to ${to.name}`, 'shop');
+        await creators.onPurchase(p, item, paid.unbound);
         stats.at = 0;
         await bumpRev([to.uuid]);
         res.json({ ok: true, credits, to: to.name });
@@ -1036,31 +1043,28 @@ function createLuxRouter(options = {}) {
         const p = await requireMod(req);
         const item = String((req.body && req.body.item) || '');
         await loadPrices();
-        const pr = shop.ITEM_RE.test(item) ? priceOf(item) : null;
-        if (pr === null) throw new HttpError(404, 'This is not for sale.');
+        const offer = shop.ITEM_RE.test(item) ? store.offer(item) : null;
+        const pr = offer ? offer.price : null;
+        if (pr === null) throw new HttpError(404, 'This is not in the shop right now.');
         const owned = await ownedSet(p.uuid);
         if (owns(owned, item)) throw new HttpError(400, 'You already own this.');
-        // Atomic: only takes the credits if there are enough.
-        const [upd] = await pool.query(
-            'UPDATE lux_players SET credits = credits + ? WHERE uuid = ? AND credits >= ? RETURNING credits',
-            [-pr, p.uuid, pr]
-        );
-        if (!upd.rows || upd.rows.length === 0) throw new HttpError(400, 'Not enough Lux Credits.');
+        // Atomic: only takes the coins if there are enough (bound daily coins first).
+        const paid = pr > 0 ? await store.spend(p.uuid, pr, { allowBound: true }) : null;
         const [ins] = await pool.query(
             'INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid',
             [p.uuid, item, pr, 'shop', now()]
         );
-        let credits = Number(upd.rows[0].credits);
+        let bal = paid ? { credits: paid.credits, bound: paid.bound } : { credits: Number(p.credits || 0), bound: Number(p.bound_credits || 0) };
         if (!ins.rows || ins.rows.length === 0) {
-            // bought twice at the same moment - give the credits back
-            const [back] = await pool.query('UPDATE lux_players SET credits = credits + ? WHERE uuid = ? RETURNING credits', [pr, p.uuid]);
-            credits = Number(back.rows[0].credits);
-        } else {
-            await logCredits(p.uuid, -pr, credits, `bought ${item}`, 'shop');
+            // bought twice at the same moment - give the coins back
+            if (paid) bal = await store.refund(p.uuid, paid);
+        } else if (paid) {
+            await logCredits(p.uuid, -pr, bal.credits + bal.bound, `bought ${item}`, 'shop');
+            await creators.onPurchase(p, item, paid.unbound);
             stats.at = 0;
         }
         owned.add(item);
-        res.json({ ok: true, credits, owned: [...owned] });
+        res.json({ ok: true, credits: bal.credits + bal.bound, bound: bal.bound, owned: [...owned] });
     }));
 
     // Pictures: approved ones for everybody, others only for the uploader and admins.
@@ -1435,6 +1439,9 @@ function createLuxRouter(options = {}) {
             uuid: p.uuid,
             name: p.name,
             credits: Number(p.credits || 0),
+            bound: Number(p.bound_credits || 0),
+            partner: Boolean(p.partner),
+            streak: Number(p.daily_streak || 0),
             online: Number(p.last_seen || 0) > now() - ONLINE_MS,
             lastSeen: Number(p.last_seen || 0),
             account: acc[0] ? acc[0].username : null,
@@ -1542,7 +1549,7 @@ function createLuxRouter(options = {}) {
         const admin = requireAdmin(req);
         const uuid = cleanUuid(req.params.uuid);
         const item = String((req.body && req.body.item) || '');
-        if (!shop.ITEM_RE.test(item) || (shop.price(item) === null && !prices.overrides.has(item))) throw new HttpError(400, 'Unknown item.');
+        if (!shop.ITEM_RE.test(item) || (shop.price(item) === null && !shop.isExclusive(item) && !prices.overrides.has(item))) throw new HttpError(400, 'Unknown item.');
         if (!(await playerRow(uuid))) throw new HttpError(404, 'Not found.');
         await pool.query(
             'INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid',
@@ -1611,7 +1618,7 @@ function createLuxRouter(options = {}) {
     attachRedeem(router, {
         requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, bumpRev,
         ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },
-        knownItem: (item) => shop.ITEM_RE.test(item) && (shop.price(item) !== null || prices.overrides.has(item)),
+        knownItem: (item) => shop.ITEM_RE.test(item) && (shop.price(item) !== null || shop.isExclusive(item) || prices.overrides.has(item)),
         unlockFreeShop,
         resetStats: () => { stats.at = 0; },
         addCredits: async (uuid, amount, reason) => {
@@ -1621,6 +1628,28 @@ function createLuxRouter(options = {}) {
             return balance;
         },
     });
+
+    // ------------------------------------------------------------------ daily shop, bundles, daily rewards, creators
+
+    const resetStats = () => { stats.at = 0; };
+    let creators = null;
+    const store = attachStore(router, {
+        priceOf, priceList, loadPrices, requireMod, requireAdmin, audit, wrap, HttpError, logCredits, resetStats,
+        ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },
+        onPurchase: (player, item, unbound) => creators.onPurchase(player, item, unbound)
+    });
+    creators = attachCreators(router, {
+        requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, resetStats,
+        bumpRev: (uuid) => bumpRev([uuid])
+    });
+    const daily = attachDaily(router, {
+        requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, resetStats,
+        ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },
+        pendingPlay: (uuid) => (playtime.get(uuid) || { pending: 0 }).pending
+    });
+    router.luxStore = store;
+    router.luxDaily = daily;
+    router.luxCreators = creators;
 
     // ------------------------------------------------------------------ errors
 

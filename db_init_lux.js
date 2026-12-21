@@ -139,6 +139,9 @@ async function createLuxTables(connection) {
     await connection.query('CREATE INDEX IF NOT EXISTS idx_lux_capes_user_id ON lux_capes(user_id)');
     await require('./luxFriends').createFriendTables(connection);
     await require('./luxRedeem').createRedeemTables(connection);
+    await require('./luxStore').createStoreTables(connection);
+    await require('./luxDaily').createDailyTables(connection);
+    await require('./luxCreators').createCreatorTables(connection);
     console.log('[Database] Lux cosmetics + friends tables checked/created.');
 }
 

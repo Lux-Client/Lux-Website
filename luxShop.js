@@ -15,7 +15,7 @@
    These are the DEFAULT prices: admins change prices in the admin panel (Lux Shop tab,
    table lux_prices) and every mod picks the change up within seconds.
    Price 0 = free for everybody. Credits are only handed out by admins (giveaways),
-   they cannot be bought. Ids the mod knows but this list does not are not for sale. */
+   they cannot be bought (except daily rewards and creator commission, see luxDaily/luxCreators). Ids the mod knows but this list does not are not for sale. */
 
 const PRICES = {
     // ---------------------------------------------------------------- name style
@@ -156,7 +156,26 @@ const PRICES = {
     'cosmetic:shield_storm': 2500, 'cosmetic:shield_eye': 2800, 'cosmetic:shield_clock': 3000,
     'cosmetic:shield_vortex': 3000,
     // pets on the head
-    'cosmetic:head_frog': 2500, 'cosmetic:head_cat': 3000, 'cosmetic:raccoon': 3000, 'cosmetic:baby_bear': 3000
+    'cosmetic:head_frog': 2500, 'cosmetic:head_cat': 3000, 'cosmetic:raccoon': 3000, 'cosmetic:baby_bear': 3000,
+    // trails behind thrown things (ender pearls, wind charges, snowballs, arrows ...), Lux Client 1.43
+    'cosmetic:trail_sparks': 1000, 'cosmetic:trail_hearts': 1200, 'cosmetic:trail_notes': 1200,
+    'cosmetic:trail_flames': 1500, 'cosmetic:trail_soul': 1800, 'cosmetic:trail_ender': 1800,
+    'cosmetic:trail_rainbow': 2500, 'cosmetic:trail_snow': 1500, 'cosmetic:trail_bubbles': 1200,
+    'cosmetic:trail_cherry': 2000, 'cosmetic:trail_magic': 2500, 'cosmetic:trail_lux': 3000,
+    'cosmetic:trail_diamonds': 3000, 'cosmetic:trail_gold': 2500, 'cosmetic:trail_emeralds': 3000,
+    'cosmetic:trail_flowers': 2000, 'cosmetic:trail_cookies': 1500, 'cosmetic:trail_tnt': 3500,
+    // Limited Edition 2026 (sold only in its sale window, see lux_item_windows)
+    'cosmetic:aura_firework_2026': 4000
+};
+
+/* Items that exist but are never sold on their own: bundle-only pieces and partner cosmetics.
+   They can be given by bundles, redeem codes and admins. The number is the value a bundle
+   uses to work out its "worth" (crossed-out price). */
+const EXCLUSIVE = {
+    'cosmetic:firework_wings_2026': 6000,
+    'cosmetic:shield_firework_2026': 3000,
+    'cosmetic:shield_partner_op': 3000,
+    'cosmetic:trail_partner_op': 3000
 };
 
 const ITEM_RE = /^(cosmetic|emote):[a-z0-9_]{1,32}$|^name:(color:[1-7]|anim:[1-4]|bold|line)$|^line:(color:[1-7]|anim:[1-4]|bold)$/;
@@ -165,6 +184,17 @@ const NAMES = require('./luxShopNames');
 /** Price of an item, or null if it is not for sale. */
 function price(item) {
     return Object.prototype.hasOwnProperty.call(PRICES, item) ? PRICES[item] : null;
+}
+
+/** Value of an item for bundles: its default price, or its exclusive value. */
+function value(item) {
+    const p = price(item);
+    if (p !== null) return p;
+    return Object.prototype.hasOwnProperty.call(EXCLUSIVE, item) ? EXCLUSIVE[item] : null;
+}
+
+function isExclusive(item) {
+    return Object.prototype.hasOwnProperty.call(EXCLUSIVE, item);
 }
 
 function isFree(item) {
@@ -185,4 +215,4 @@ function category(item) {
     return 'Other';
 }
 
-module.exports = { PRICES, ITEM_RE, price, isFree, itemName, category };
+module.exports = { PRICES, EXCLUSIVE, ITEM_RE, price, value, isExclusive, isFree, itemName, category };

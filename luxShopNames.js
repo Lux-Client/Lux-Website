@@ -1,5 +1,97 @@
 /* Generated from the Lux Client mod catalog (scratchpad gen_names.py) - names and categories for the admin panel. */
 module.exports = {
+    "cosmetic:trail_sparks": {
+        "name": "Spark trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_hearts": {
+        "name": "Heart trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_notes": {
+        "name": "Music trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_flames": {
+        "name": "Flame trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_soul": {
+        "name": "Soul fire trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_ender": {
+        "name": "Ender trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_rainbow": {
+        "name": "Rainbow trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_snow": {
+        "name": "Snow trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_bubbles": {
+        "name": "Bubble trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_cherry": {
+        "name": "Cherry blossom trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_magic": {
+        "name": "Magic trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_lux": {
+        "name": "Lux trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_diamonds": {
+        "name": "Diamond trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_gold": {
+        "name": "Gold trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_emeralds": {
+        "name": "Emerald trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_flowers": {
+        "name": "Flower trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_cookies": {
+        "name": "Cookie trail",
+        "category": "Trails"
+    },
+    "cosmetic:trail_tnt": {
+        "name": "TNT trail",
+        "category": "Trails"
+    },
+    "cosmetic:aura_firework_2026": {
+        "name": "Firework Aura 2026",
+        "category": "Aura"
+    },
+    "cosmetic:firework_wings_2026": {
+        "name": "Firework Wings 2026",
+        "category": "Wings"
+    },
+    "cosmetic:shield_firework_2026": {
+        "name": "Firework Shield 2026",
+        "category": "Shield"
+    },
+    "cosmetic:shield_partner_op": {
+        "name": "OP Partner Shield",
+        "category": "Shield"
+    },
+    "cosmetic:trail_partner_op": {
+        "name": "OP Partner Trail",
+        "category": "Trails"
+    },
     "cosmetic:top_hat": {
         "name": "Top hat",
         "category": "Head"

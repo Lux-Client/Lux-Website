@@ -485,16 +485,15 @@ async function main() {
         }
     });
 
-    await test('enough playtime (all versions together) makes the whole shop free', async () => {
+    await test('playtime counts per day (daily rewards need it) and no longer unlocks the whole shop', async () => {
         const realNow = Date.now;
         let clock = realNow() + 3600 * 1000;
         Date.now = () => clock;
         try {
             const poll = (token, body) => h.request({ method: 'POST', url: '/api/lux/live', token, body });
-            const row = async (uuid) => (await h.pool.query('SELECT playtime_ms, free_shop_ms, free_shop_at FROM lux_players WHERE uuid = ?', [uuid]))[0][0];
-            // Alice plays 20 s, is in the menu 20 s (not counted), then away for a minute (not counted).
+            const row = async (uuid) => (await h.pool.query('SELECT playtime_ms, day_play_ms, day_play_date, free_shop_at FROM lux_players WHERE uuid = ?', [uuid]))[0][0];
             await luxRouter.flushPlaytime();
-            const before = Number((await row(ALICE)).playtime_ms);
+            const before = await row(ALICE);
             await poll(alice, { uuids: [ALICE], playing: true });
             clock += 20000;
             await poll(alice, { uuids: [ALICE], playing: true });
@@ -504,46 +503,215 @@ async function main() {
             await poll(alice, { uuids: [ALICE], playing: true });
             await luxRouter.flushPlaytime();
             const a = await row(ALICE);
-            assert.strictEqual(Number(a.playtime_ms) - before, 20000);
-            const day = 24 * 3600 * 1000;
-            assert.ok(Number(a.free_shop_ms) >= 5 * day && Number(a.free_shop_ms) <= 28 * day, 'threshold rolled between 5 days and 4 weeks');
+            assert.strictEqual(Number(a.playtime_ms) - Number(before.playtime_ms), 20000);
+            assert.strictEqual(a.day_play_date, require('../luxTime').day(clock));
+            assert.ok(Number(a.day_play_ms) >= 20000);
             assert.strictEqual(a.free_shop_at, null);
-            const paid = Object.entries((await h.request({ url: '/api/lux/shop', token: bob })).body.prices).find(([k, v]) => k.startsWith('cosmetic:') && v > 0)[0];
-            const bobShop = await h.request({ url: '/api/lux/shop', token: bob });
-            assert.ok(!bobShop.body.owned.includes(paid));
-            assert.strictEqual(bobShop.body.freeShop, false);
-
-            // Bob is 10 s short of his (rolled) threshold. Old mods send no "playing" flag: other players = in a world.
-            await h.pool.query('UPDATE lux_players SET free_shop_ms = ?, playtime_ms = ? WHERE uuid = ?', [5 * day, 5 * day - 10000, BOB]);
+            await h.pool.query('UPDATE lux_players SET playtime_ms = ? WHERE uuid = ?', [40 * 24 * 3600 * 1000, ALICE]);
             clock += 1000;
-            await poll(bob, { uuids: [ALICE, BOB] });
-            clock += 15000;
-            await poll(bob, { uuids: [ALICE, BOB] });
-            await luxRouter.flushPlaytime();
-            const b = await row(BOB);
-            assert.ok(Number(b.free_shop_at) > 0, 'unlocked');
-            const shopNow = await h.request({ url: '/api/lux/shop', token: bob });
-            assert.strictEqual(shopNow.body.freeShop, true);
-            for (const item of Object.keys(shopNow.body.prices)) assert.ok(shopNow.body.owned.includes(item), item);
-            const me = await h.request({ url: '/api/lux/me', token: bob });
-            assert.ok(me.body.gifts.some((g) => g.item === 'shop:all' && g.from === 'Lux Client'), 'pop-up in the game');
-            // Wearing a paid cosmetic now works, and others see it.
-            const buy = await h.request({ method: 'POST', url: '/api/lux/shop/buy', token: bob, body: { item: paid } });
-            assert.strictEqual(buy.status, 400, 'already owned');
-            const emote = Object.keys(shopNow.body.prices).find((k) => k.startsWith('emote:') && shopNow.body.prices[k] > 0);
-            if (emote) {
-                const em = await h.request({ method: 'POST', url: '/api/lux/me/emote', token: bob, body: { emote: emote.slice(6) } });
-                assert.strictEqual(em.status, 200, JSON.stringify(em.body));
-            }
-            // Unlocked once only: more playtime gives no second pop-up.
+            await poll(alice, { uuids: [ALICE], playing: true });
             clock += 10000;
-            await poll(bob, { uuids: [BOB], playing: true });
+            await poll(alice, { uuids: [ALICE], playing: true });
             await luxRouter.flushPlaytime();
-            const gifts = (await h.pool.query("SELECT COUNT(*) AS n FROM lux_gifts WHERE to_uuid = ? AND item = 'shop:all'", [BOB]))[0][0];
-            assert.strictEqual(Number(gifts.n), 1);
+            assert.strictEqual((await row(ALICE)).free_shop_at, null, 'no free shop from playtime any more');
+        } finally {
+            Date.now = realNow;
+        }
+    });
+
+    await test('daily rewards: plan, playtime needed, one claim per day, bound coins, streak, specials, leaderboard', async () => {
+        const T = require('../luxTime');
+        const realNow = Date.now;
+        let clock = T.dayStart('2027-03-10') + 12 * 3600 * 1000;
+        Date.now = () => clock;
+        await h.pool.query('UPDATE lux_tokens SET expires = ?', [4102444800000]);
+        try {
+            await h.pool.query("UPDATE lux_players SET daily_streak = 0, daily_last = NULL, bound_credits = 0, credits = 0, day_play_ms = 0, day_play_date = NULL WHERE uuid = ?", [BOB]);
+            const s1 = await h.request({ url: '/api/lux/daily', token: bob });
+            assert.strictEqual(s1.status, 200, JSON.stringify(s1.body));
+            assert.strictEqual(s1.body.day, '2027-03-10');
+            assert.strictEqual(s1.body.days.length, 7);
+            assert.strictEqual(s1.body.canClaim, false, 'needs playtime first');
+            const again = await h.request({ url: '/api/lux/daily', token: bob });
+            assert.deepStrictEqual(again.body.days.map((d) => d.reward), s1.body.days.map((d) => d.reward), 'rewards are fixed, not re-rolled');
+            const early = await h.request({ method: 'POST', url: '/api/lux/daily/claim', token: bob });
+            assert.strictEqual(early.status, 400);
+            await h.pool.query('UPDATE lux_players SET day_play_ms = ?, day_play_date = ? WHERE uuid = ?', [11 * 60000, '2027-03-10', BOB]);
+            const claim = await h.request({ method: 'POST', url: '/api/lux/daily/claim', token: bob });
+            assert.strictEqual(claim.status, 200, JSON.stringify(claim.body));
+            assert.strictEqual(claim.body.streak, 1);
+            const coins = claim.body.reward.coins;
+            assert.ok(coins >= 50 && coins <= 100, String(coins));
+            assert.strictEqual(claim.body.bound, coins);
+            assert.strictEqual(claim.body.credits, coins);
+            const twice = await h.request({ method: 'POST', url: '/api/lux/daily/claim', token: bob });
+            assert.strictEqual(twice.status, 400);
+            // Bound coins cannot be gifted.
+            await h.pool.query('UPDATE lux_players SET bound_credits = 5000 WHERE uuid = ?', [BOB]);
+            const aliceShop = (await h.request({ url: '/api/lux/shop', token: alice })).body;
+            const giftItem = Object.keys(aliceShop.prices).find((k) => aliceShop.prices[k] > 0 && !aliceShop.owned.includes(k));
+            const gift = await h.request({ method: 'POST', url: '/api/lux/shop/gift', token: bob, body: { item: giftItem, name: 'Alice' } });
+            assert.strictEqual(gift.status, 400);
+            assert.match(gift.body.error, /daily rewards/);
+            // Next day continues the streak; a gap of one day is forgiven once.
+            clock = T.dayStart('2027-03-11') + 3600 * 1000;
+            await h.pool.query('UPDATE lux_players SET day_play_ms = ?, day_play_date = ? WHERE uuid = ?', [11 * 60000, '2027-03-11', BOB]);
+            assert.strictEqual((await h.request({ method: 'POST', url: '/api/lux/daily/claim', token: bob })).body.streak, 2);
+            clock = T.dayStart('2027-03-13') + 3600 * 1000;
+            await h.pool.query('UPDATE lux_players SET day_play_ms = ?, day_play_date = ? WHERE uuid = ?', [11 * 60000, '2027-03-13', BOB]);
+            assert.strictEqual((await h.request({ method: 'POST', url: '/api/lux/daily/claim', token: bob })).body.streak, 3, 'grace day');
+            clock = T.dayStart('2027-03-15') + 3600 * 1000;
+            await h.pool.query('UPDATE lux_players SET day_play_ms = ?, day_play_date = ? WHERE uuid = ?', [11 * 60000, '2027-03-15', BOB]);
+            assert.strictEqual((await h.request({ method: 'POST', url: '/api/lux/daily/claim', token: bob })).body.streak, 1, 'second gap within 7 days resets');
+            // Admin special day: everybody gets the item, whatever the streak.
             h.setSessionUser(admin);
-            const panel = await h.request({ url: `/api/lux/admin/players/${BOB}` });
-            assert.ok(panel.body.freeShopAt > 0 && panel.body.playtime >= 5 * day);
+            const sp = await h.request({ method: 'POST', url: '/api/lux/admin/daily/special', body: { from: '2027-03-16', items: ['cosmetic:aura_firework_2026'], note: 'Test' } });
+            assert.strictEqual(sp.status, 200, JSON.stringify(sp.body));
+            clock = T.dayStart('2027-03-16') + 3600 * 1000;
+            await h.pool.query('UPDATE lux_players SET day_play_ms = ?, day_play_date = ? WHERE uuid = ?', [11 * 60000, '2027-03-16', BOB]);
+            const st = await h.request({ url: '/api/lux/daily', token: bob });
+            assert.ok(st.body.days[0].special);
+            const c5 = await h.request({ method: 'POST', url: '/api/lux/daily/claim', token: bob });
+            assert.deepStrictEqual(c5.body.reward.items, ['cosmetic:aura_firework_2026']);
+            assert.ok(c5.body.owned.includes('cosmetic:aura_firework_2026'));
+            const lb = await h.request({ url: '/api/lux/leaderboard/streaks' });
+            assert.ok(lb.body.players.some((p) => p.name === 'Bob' && p.streak === 2));
+            await h.request({ method: 'POST', url: '/api/lux/daily/leaderboard', token: bob, body: { hidden: true } });
+            const lb2 = await h.request({ url: '/api/lux/leaderboard/streaks' });
+            assert.ok(!lb2.body.players.some((p) => p.name === 'Bob'), 'hidden');
+            const adm = await h.request({ url: '/api/lux/admin/daily' });
+            assert.strictEqual(adm.status, 200);
+            assert.ok(adm.body.special.some((x) => x.day === '2027-03-16'));
+            await h.pool.query('UPDATE lux_players SET bound_credits = 0, credits = 0 WHERE uuid = ?', [BOB]);
+        } finally {
+            Date.now = realNow;
+        }
+    });
+
+    await test('daily shop: rotation changes at German midnight, discount and countdown, limited window, bundles', async () => {
+        const T = require('../luxTime');
+        const realNow = Date.now;
+        let clock = T.dayStart('2027-01-03') + 10 * 3600 * 1000;
+        Date.now = () => clock;
+        await h.pool.query('UPDATE lux_tokens SET expires = ?', [4102444800000]);
+        try {
+            h.setSessionUser(admin);
+            const pool = ['cosmetic:crown', 'cosmetic:halo', 'cosmetic:beanie', 'emote:dance'];
+            const put = await h.request({ method: 'PUT', url: '/api/lux/admin/store/pool', body: { items: pool } });
+            assert.strictEqual(put.status, 200, JSON.stringify(put.body));
+            await h.request({ method: 'PUT', url: '/api/lux/admin/store/settings', body: { size: 2, discount: 20 } });
+            await luxRouter.luxStore.load(true);
+            const s = await h.request({ url: '/api/lux/shop', token: alice });
+            assert.strictEqual(s.body.rotation.items.length, 2);
+            assert.strictEqual(s.body.rotation.until, T.dayStart('2027-01-04'));
+            const inRot = s.body.rotation.items[0];
+            const outRot = pool.find((i) => !s.body.rotation.items.includes(i));
+            assert.ok(!(outRot in s.body.prices), 'pool item not in today\'s rotation is not for sale');
+            assert.strictEqual(s.body.offers[inRot].until, T.dayStart('2027-01-04'));
+            assert.ok(s.body.offers[inRot].price < s.body.offers[inRot].base, 'rotation discount');
+            const v1 = (await h.request({ method: 'POST', url: '/api/lux/live', token: alice, body: { uuids: [ALICE] } })).body.shop;
+            // Firework aura 2026: limited for one week from 02.01.2027.
+            assert.ok(s.body.limited.includes('cosmetic:aura_firework_2026'));
+            assert.ok(s.body.bundles.some((b) => b.slug === 'limited-2026' && b.price < b.original));
+            const outBuy = await h.request({ method: 'POST', url: '/api/lux/shop/buy', token: alice, body: { item: outRot } });
+            assert.strictEqual(outBuy.status, 404);
+            // Midnight: new rotation, /live shows a new shop version so the open shop reloads.
+            clock = T.dayStart('2027-01-04') + 1000;
+            await luxRouter.luxStore.load(true);
+            const v2 = (await h.request({ method: 'POST', url: '/api/lux/live', token: alice, body: { uuids: [ALICE] } })).body.shop;
+            assert.ok(v2 > v1, 'shop version changes at midnight');
+            const s2 = await h.request({ url: '/api/lux/shop', token: alice });
+            assert.strictEqual(s2.body.rotation.day, '2027-01-04');
+            // Buy the bundle: wings + shield only exist in it.
+            await h.pool.query('UPDATE lux_players SET credits = 20000, bound_credits = 0 WHERE uuid = ?', [ALICE]);
+            const b = s2.body.bundles.find((x) => x.slug === 'limited-2026');
+            const buy = await h.request({ method: 'POST', url: '/api/lux/shop/bundle', token: alice, body: { id: b.id } });
+            assert.strictEqual(buy.status, 200, JSON.stringify(buy.body));
+            assert.strictEqual(buy.body.credits, 20000 - b.price);
+            assert.ok(buy.body.owned.includes('cosmetic:firework_wings_2026'));
+            // After the window the aura is gone from the shop.
+            clock = T.dayStart('2027-01-10') + 1000;
+            await luxRouter.luxStore.load(true);
+            const s3 = await h.request({ url: '/api/lux/shop', token: bob });
+            assert.ok(!('cosmetic:aura_firework_2026' in s3.body.prices));
+            assert.ok(!s3.body.bundles.some((x) => x.slug === 'limited-2026'));
+            await h.request({ method: 'PUT', url: '/api/lux/admin/store/pool', body: { items: pool, inPool: false } });
+            await luxRouter.luxStore.load(true);
+        } finally {
+            Date.now = realNow;
+        }
+    });
+
+    await test('creator codes: partner, one code, 14 days, commission, milestones, overlays', async () => {
+        const realNow = Date.now;
+        let clock = realNow();
+        Date.now = () => clock;
+        try {
+            const carol = (await login('Carol')).body.token;
+            h.setSessionUser(admin);
+            const mk = await h.request({ method: 'PUT', url: '/api/lux/admin/creators/partner', body: { player: 'Carol' } });
+            assert.strictEqual(mk.status, 200, JSON.stringify(mk.body));
+            const list = await h.request({ url: '/api/lux/admin/creators' });
+            const c = list.body.creators.find((x) => x.code === 'CAROL');
+            assert.ok(c);
+            await h.request({ method: 'PUT', url: `/api/lux/admin/creators/${c.id}`, body: { items: ['cosmetic:shield_partner_op', 'cosmetic:trail_partner_op'] } });
+            await h.request({ method: 'PUT', url: '/api/lux/admin/creators-settings', body: {
+                days: 14, commission: 10, monthlyCap: 10000,
+                milestones: [{ id: 'm1', buyers: 1, count: 3, credits: 100 }, { id: 'm2', buyers: 2, count: 2, credits: 0, partnerItem: 0 }]
+            } });
+            const own = await h.request({ method: 'POST', url: '/api/lux/creator-code', token: carol, body: { code: 'carol' } });
+            assert.strictEqual(own.status, 400, 'own code not allowed');
+            const bad = await h.request({ method: 'POST', url: '/api/lux/creator-code', token: alice, body: { code: 'NOPE' } });
+            assert.strictEqual(bad.status, 404);
+            const set = await h.request({ method: 'POST', url: '/api/lux/creator-code', token: alice, body: { code: ' carol ' } });
+            assert.strictEqual(set.status, 200, JSON.stringify(set.body));
+            assert.strictEqual(set.body.active.code, 'CAROL');
+            assert.strictEqual(set.body.active.expiresAt - set.body.active.since, 14 * 86400000);
+            const shopView = await h.request({ url: '/api/lux/shop', token: alice });
+            assert.strictEqual(shopView.body.creatorCode.code, 'CAROL');
+            const players = await h.request({ url: `/api/lux/players?uuids=c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0`, token: alice });
+            assert.strictEqual(players.body.players.c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0.partner, true);
+            // Alice buys for 2500 with 500 bound coins: commission only on the 2000 normal coins.
+            await h.pool.query('UPDATE lux_players SET credits = 5000, bound_credits = 500 WHERE uuid = ?', [ALICE]);
+            const carolBefore = Number((await h.pool.query('SELECT credits FROM lux_players WHERE uuid = ?', ['c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0']))[0][0].credits);
+            const item = Object.entries(shopView.body.prices).find(([k, v]) => k.startsWith('cosmetic:') && v === 2500 && !shopView.body.owned.includes(k))[0];
+            const buy = await h.request({ method: 'POST', url: '/api/lux/shop/buy', token: alice, body: { item } });
+            assert.strictEqual(buy.status, 200, JSON.stringify(buy.body));
+            assert.strictEqual(buy.body.bound, 0);
+            assert.strictEqual(buy.body.credits, 3000);
+            const carolAfter = Number((await h.pool.query('SELECT credits FROM lux_players WHERE uuid = ?', ['c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0']))[0][0].credits);
+            assert.strictEqual(carolAfter - carolBefore, 200);
+            // milestone 1 (1 buyer) generated 3 codes with 100 coins
+            const [codes] = await h.pool.query("SELECT code, credits FROM lux_redeem_codes WHERE batch LIKE 'creator-%'");
+            assert.strictEqual(codes.length, 3);
+            assert.ok(codes.every((x) => Number(x.credits) === 100 && x.code.startsWith('CAROL-')));
+            // Creator dashboard on the website (Carol's MC account linked to a web user).
+            const carolUser = await h.createUser({ googleId: 'g-carol', username: 'carol' });
+            await h.pool.query('UPDATE lux_players SET user_id = ? WHERE uuid = ?', [carolUser, 'c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0']);
+            h.setSessionUser({ id: carolUser, username: 'carol', role: 'user' });
+            const dash = await h.request({ url: '/api/lux/account/creator' });
+            assert.strictEqual(dash.status, 200);
+            const d = dash.body.creators[0];
+            assert.strictEqual(d.buyers, 1);
+            assert.strictEqual(d.earnedTotal, 200);
+            assert.strictEqual(d.milestones[0].codes.length, 3);
+            assert.strictEqual(d.overlays.length, 8);
+            const ov = await h.request({ method: 'PUT', url: '/api/lux/account/creator/overlay', body: { id: d.id, overlay: { color: '#ff0000', text: '<b>Hi</b>' } } });
+            assert.strictEqual(ov.status, 200);
+            for (let n = 1; n <= 8; n++) {
+                const page = await h.request({ url: `/api/lux/overlay/CAROL/${n}` });
+                assert.strictEqual(page.status, 200);
+                const html = typeof page.body === 'string' ? page.body : page.text;
+                assert.ok(html.includes('#ff0000'), `overlay ${n} colour`);
+                assert.ok(!html.includes('<b>Hi</b>'), 'escaped');
+            }
+            // Change the code to nothing; expired after 14 days.
+            clock += 15 * 86400000;
+            const after = await h.request({ url: '/api/lux/creator-code', token: alice });
+            assert.strictEqual(after.body.active, null);
+            await h.request({ method: 'POST', url: '/api/lux/creator-code', token: alice, body: { code: 'CAROL' } });
+            const del = await h.request({ method: 'DELETE', url: '/api/lux/creator-code', token: alice });
+            assert.strictEqual(del.body.active, null);
         } finally {
             Date.now = realNow;
         }

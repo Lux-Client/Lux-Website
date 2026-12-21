@@ -527,6 +527,12 @@ async function main() {
         await h.pool.query('UPDATE lux_tokens SET expires = ?', [4102444800000]);
         try {
             await h.pool.query("UPDATE lux_players SET daily_streak = 0, daily_last = NULL, bound_credits = 0, credits = 0, day_play_ms = 0, day_play_date = NULL WHERE uuid = ?", [BOB]);
+            const s0 = await h.request({ url: '/api/lux/daily', token: bob });
+            assert.strictEqual(s0.body.canClaim, true, 'by default no playtime is needed');
+            h.setSessionUser(admin);
+            const cur = (await h.request({ url: '/api/lux/admin/daily' })).body.settings;
+            const put = await h.request({ method: 'PUT', url: '/api/lux/admin/daily/settings', body: { ...cur, minPlayMinutes: 10 } });
+            assert.strictEqual(put.status, 200, JSON.stringify(put.body));
             const s1 = await h.request({ url: '/api/lux/daily', token: bob });
             assert.strictEqual(s1.status, 200, JSON.stringify(s1.body));
             assert.strictEqual(s1.body.day, '2027-03-10');

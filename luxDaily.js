@@ -19,7 +19,8 @@ const T = require('./luxTime');
 
 const PLAN_DAYS = 7;
 const DEFAULTS = {
-    minPlayMinutes: 10,
+    /** 0 = claim right away (also on the title screen); admins can ask for playtime first */
+    minPlayMinutes: 0,
     bonusEvery: 7,
     /** % chance that a bonus day gives a cosmetic instead of coins */
     cosmeticChance: 50,

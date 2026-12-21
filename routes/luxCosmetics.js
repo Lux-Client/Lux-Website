@@ -21,6 +21,7 @@ const { attachRedeem } = require('../luxRedeem');
 const { attachStore } = require('../luxStore');
 const { attachDaily } = require('../luxDaily');
 const { attachCreators } = require('../luxCreators');
+const { attachHost } = require('../luxHost');
 const luxTime = require('../luxTime');
 
 const TOKEN_DAYS = 30;
@@ -235,7 +236,12 @@ function createLuxRouter(options = {}) {
     async function modPlayer(req) {
         const header = req.get('authorization') || '';
         if (!header.startsWith('Bearer ')) return null;
-        const token = header.slice(7).trim();
+        return tokenPlayer(header.slice(7).trim());
+    }
+
+    /** The Minecraft player behind a raw mod token (also used by the Host World relay), or null. */
+    async function tokenPlayer(token) {
+        token = String(token || '');
         if (!/^[0-9a-f]{64}$/.test(token)) return null;
         const [rows] = await pool.query(
             'SELECT p.* FROM lux_tokens t JOIN lux_players p ON p.uuid = t.uuid WHERE t.token_hash = ? AND t.expires > ?',
@@ -1659,6 +1665,8 @@ function createLuxRouter(options = {}) {
         ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },
         pendingPlay: (uuid) => (playtime.get(uuid) || { pending: 0 }).pending
     });
+    // "Host World" relay (TCP, started from server.js) + its admin page
+    router.luxHost = attachHost(router, { requireAdmin, wrap, HttpError, tokenPlayer });
     router.luxStore = store;
     router.luxDaily = daily;
     router.luxCreators = creators;

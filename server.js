@@ -1844,7 +1844,12 @@ if (LUXCLOUD_SWITCHED_OFF) {
 }
 
 // Lux Client mod: capes, name styles and the cape marketplace (with admin review).
-app.use('/api/lux', require('./routes/luxCosmetics')({ imageDir: path.join(DATA_DIR, 'lux-capes') }));
+const luxRouter = require('./routes/luxCosmetics')({ imageDir: path.join(DATA_DIR, 'lux-capes') });
+app.use('/api/lux', luxRouter);
+// Host World relay: Minecraft port for <name>.host.pluginhub.de (Coolify must publish this port).
+if (process.env.LUX_HOST_RELAY !== 'off') {
+    luxRouter.luxHost.listen(Number(process.env.LUX_HOST_PORT || 25565), (port) => console.log(`[LuxHost] relay on port ${port}`));
+}
 
 app.get('/api/cloud/status', (req, res) => {
     res.json({ enabled: LUXCLOUD_ACTIVE, reason: LUXCLOUD_ACTIVE ? null : (LUXCLOUD_SWITCHED_OFF ? 'disabled' : 'not_configured') });

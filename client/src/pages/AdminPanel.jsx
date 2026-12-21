@@ -6,7 +6,7 @@ import {
 import { io } from 'socket.io-client'
 import {
   BarChart2, Cloud as CloudIcon, Code2, Coins, HeartPulse, History, LayoutDashboard, ShoppingBag,
-  Flag, Newspaper, RefreshCw, ShieldAlert, ShieldCheck, Ticket, Users as UsersIcon, CalendarClock, Flame, Star,
+  Flag, Newspaper, RefreshCw, ShieldAlert, ShieldCheck, Ticket, Users as UsersIcon, CalendarClock, Flame, Star, Globe,
 } from 'lucide-react'
 
 import AdminShell from '../components/admin/AdminShell'
@@ -27,6 +27,7 @@ import LuxCodesView from '../components/admin/views/LuxCodesView'
 import LuxStoreView from '../components/admin/views/LuxStoreView'
 import LuxDailyView from '../components/admin/views/LuxDailyView'
 import LuxCreatorsView from '../components/admin/views/LuxCreatorsView'
+import LuxHostView from '../components/admin/views/LuxHostView'
 import AuditLogView from '../components/admin/views/AuditLogView'
 import HealthView from '../components/admin/views/HealthView'
 import VirusScanView from '../components/admin/views/VirusScanView'
@@ -59,6 +60,7 @@ const SECTIONS = [
   { id: 'luxstore',   group: 'Community', label: 'Daily shop',    icon: CalendarClock,   level: 'admin', title: 'Daily shop',    description: 'Daily rotation (midnight German time), limited items and bundles.' },
   { id: 'luxdaily',   group: 'Community', label: 'Daily rewards', icon: Flame,           level: 'admin', title: 'Daily rewards', description: 'Streak rewards, special days for everybody and the streak leaderboard.' },
   { id: 'luxcreators', group: 'Community', label: 'Creators',     icon: Star,            level: 'admin', title: 'Creators & partners', description: 'Partners, creator codes, commission and milestones.' },
+  { id: 'luxhost',    group: 'System',    label: 'Host World',    icon: Globe,           level: 'admin', title: 'Host World',    description: 'Singleplayer worlds shared through the relay (<name>.host.pluginhub.de): open worlds and traffic.' },
   { id: 'cloud',      group: 'System',    label: 'Lux Cloud',     icon: CloudIcon,       level: 'admin', title: 'Lux Cloud',     description: 'Storage, deduplication, quotas and cleanup jobs.' },
   { id: 'virusscan',  group: 'System',    label: 'Virus check',   icon: ShieldAlert,     level: 'admin', title: 'Virus check',   description: 'Queue of uploaded files in modpack codes, ClamAV status and maintenance.' },
   { id: 'health',     group: 'System',    label: 'Health',        icon: HeartPulse,      level: 'admin', title: 'Health',        description: 'Error rate per area, recent failures and the email log.' },
@@ -697,6 +699,7 @@ function AdminPanelInner() {
       {tab === 'luxstore' && isSessionAdmin && <LuxStoreView />}
       {tab === 'luxdaily' && isSessionAdmin && <LuxDailyView />}
       {tab === 'luxcreators' && isSessionAdmin && <LuxCreatorsView />}
+      {tab === 'luxhost' && isSessionAdmin && <LuxHostView />}
       {tab === 'luxreports' && isSessionAdmin && <LuxReportsView onCount={setOpenReports} />}
 
       {tab === 'cloud' && isSessionAdmin && <CloudPanel />}

@@ -24,7 +24,7 @@ function CreatorEdit({ c, items, onDone, onCancel }) {
     <div className="flex flex-col gap-4">
       <Field label="Creator code" hint="3-16 letters, numbers or _"><TextInput value={f.code} onChange={v => setF(p => ({ ...p, code: v.toUpperCase() }))} /></Field>
       <Field label="Commission % (empty = default)"><TextInput value={f.commission} onChange={v => setF(p => ({ ...p, commission: num(v) }))} /></Field>
-      <Field label="Partner cosmetics" hint="The 1st and 2nd cosmetic here are what milestones mean by '1st/2nd partner cosmetic'. Give the partner the items themselves under Lux Credits.">
+      <Field label="Partner cosmetics" hint="Only this creator gets these cosmetics, for free, as soon as you save (if they are a partner). Everybody else can buy them in the shop. The 1st and 2nd cosmetic here are what milestones mean by '1st/2nd partner cosmetic'.">
         <ItemPicker items={items} value={f.items} onChange={v => setF(p => ({ ...p, items: v }))} />
       </Field>
       <Switch checked={f.active} onChange={v => setF(p => ({ ...p, active: v }))} label="Code active" />

@@ -105,6 +105,12 @@ Cloud data is stored with an object storage provider acting as a processor on ou
 
 Playtime is counted per device and summed for the total shown on your account. We store how many milliseconds were played per instance and device — not when you played.
 
+### Lux Client: daily rewards, streaks and creator codes
+
+- **Daily rewards:** for your Minecraft account we store on which days you picked up a reward, what you got, your current and best streak, and how long you played with the Lux Client today (only the sum of today, to unlock the reward). The planned rewards of the next days are stored so they cannot be rolled again.
+- **Streak leaderboard:** the 10 longest running streaks are shown publicly on this website with the Minecraft name. You can hide yourself at any time in the game or on the leaderboard page.
+- **Creator codes:** if you enter a creator code, we store which code you support and until when (it runs out after 14 days), and for each purchase while it is active: the item, the coins spent and the commission. The creator sees only numbers (how many supporters and buyers), never who you are.
+
 ## 8. Deleting Your Data
 
 Two separate options, both available in the launcher under **Settings → Lux Account** and on this website:

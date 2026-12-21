@@ -9,6 +9,7 @@ const NAV_LINKS = [
   { to: '/client', label: 'Lux Client' },
   { to: '/extensions', label: 'Extensions' },
   { to: '/capes', label: 'Capes' },
+  { to: '/leaderboard', label: 'Leaderboard' },
   { to: '/docs', label: 'Docs' },
   { href: 'https://pluginhub.de/discord.html', label: 'Support', external: true },
 ]

@@ -1,0 +1,152 @@
+import { useEffect, useState } from 'react'
+import { Award, Plus, RefreshCw, Star, Trash2, UserMinus } from 'lucide-react'
+import { Badge, Button, Cell, EmptyState, Field, Modal, Panel, Row, Switch, Table, TextInput } from '../ui'
+import { useDialog, useToast } from '../feedback'
+import { ItemPicker } from './LuxCodesView'
+import { call, fmt } from './luxAdminApi'
+
+/* Partners and creator codes. A partner gets a creator code, the creator dashboard on the
+   website, a different Lux icon colour and its partner cosmetics. */
+
+const num = v => String(v).replace(/[^0-9]/g, '')
+
+function CreatorEdit({ c, items, onDone, onCancel }) {
+  const toast = useToast()
+  const [f, setF] = useState({ code: c.code, commission: c.commission === null ? '' : String(c.commission), items: c.items || [], active: c.active })
+  const save = async () => {
+    try {
+      await call(`/api/lux/admin/creators/${c.id}`, { method: 'PUT', body: { code: f.code, commission: f.commission === '' ? null : Number(f.commission), items: f.items, active: f.active } })
+      toast.success('Saved', f.code)
+      onDone()
+    } catch (e) { toast.error('Could not save', e.message) }
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Field label="Creator code" hint="3-16 letters, numbers or _"><TextInput value={f.code} onChange={v => setF(p => ({ ...p, code: v.toUpperCase() }))} /></Field>
+      <Field label="Commission % (empty = default)"><TextInput value={f.commission} onChange={v => setF(p => ({ ...p, commission: num(v) }))} /></Field>
+      <Field label="Partner cosmetics" hint="1st item = milestone 'partner item 0' (e.g. shield), 2nd = 'partner item 1' (e.g. trail). Give the partner the items himself under Lux Credits.">
+        <ItemPicker items={items} value={f.items} onChange={v => setF(p => ({ ...p, items: v }))} />
+      </Field>
+      <Switch checked={f.active} onChange={v => setF(p => ({ ...p, active: v }))} label="Code active" />
+      <div className="flex justify-end gap-2"><Button onClick={onCancel}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></div>
+    </div>
+  )
+}
+
+export default function LuxCreatorsView() {
+  const toast = useToast()
+  const dialog = useDialog()
+  const [d, setD] = useState(null)
+  const [s, setS] = useState(null)
+  const [items, setItems] = useState([])
+  const [player, setPlayer] = useState('')
+  const [code, setCode] = useState('')
+  const [edit, setEdit] = useState(null)
+
+  const load = async () => {
+    try {
+      const r = await call('/api/lux/admin/creators')
+      setD(r)
+      setS(JSON.parse(JSON.stringify(r.settings)))
+    } catch (e) { toast.error('Could not load creators', e.message) }
+  }
+  useEffect(() => {
+    load()
+    call('/api/lux/admin/prices').then(r => setItems(r.items || [])).catch(() => {})
+  }, [])
+
+  const addPartner = async () => {
+    try {
+      await call('/api/lux/admin/creators/partner', { method: 'PUT', body: { player, code: code || undefined, partner: true } })
+      toast.success('Partner added', player)
+      setPlayer(''); setCode('')
+      load()
+    } catch (e) { toast.error('Could not add the partner', e.message) }
+  }
+  const removePartner = async c => {
+    if (!await dialog.confirm({ title: `Remove ${c.name} as partner?`, message: 'The creator code stops working. Stats and codes stay.', confirmLabel: 'Remove', tone: 'danger' })) return
+    try {
+      await call('/api/lux/admin/creators/partner', { method: 'PUT', body: { player: c.uuid, partner: false } })
+      load()
+    } catch (e) { toast.error('Could not remove', e.message) }
+  }
+  const saveSettings = async () => {
+    try {
+      await call('/api/lux/admin/creators-settings', {
+        method: 'PUT',
+        body: {
+          days: Number(s.days), commission: Number(s.commission), monthlyCap: Number(s.monthlyCap),
+          milestones: s.milestones.map(m => ({ id: m.id, buyers: Number(m.buyers), count: Number(m.count), credits: Number(m.credits || 0), partnerItem: m.partnerItem === '' || m.partnerItem === null || m.partnerItem === undefined ? null : Number(m.partnerItem) })),
+        },
+      })
+      toast.success('Creator settings saved')
+      load()
+    } catch (e) { toast.error('Could not save', e.message) }
+  }
+  const setM = (i, k, v) => setS(p => ({ ...p, milestones: p.milestones.map((m, j) => (j === i ? { ...m, [k]: v } : m)) }))
+
+  if (!d || !s) return <EmptyState icon={RefreshCw} title="Loading…" />
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Panel title="Add a partner" description="The player must have started the Lux Client once. The creator code is the Minecraft name unless you type one.">
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="Minecraft name"><TextInput value={player} onChange={setPlayer} placeholder="OP" /></Field>
+          <Field label="Creator code (optional)"><TextInput value={code} onChange={v => setCode(v.toUpperCase())} /></Field>
+          <Button variant="primary" icon={Plus} disabled={!player} onClick={addPartner}>Make partner</Button>
+        </div>
+      </Panel>
+
+      <Panel title="Creators" actions={<Button icon={RefreshCw} onClick={load}>Reload</Button>}>
+        {d.creators.length === 0 ? <EmptyState icon={Star} title="No creators yet" /> : (
+          <Table columns={[{ label: 'Creator' }, { label: 'Code' }, { label: 'Supporters now' }, { label: 'Buyers' }, { label: 'Earned (month / all)' }, { label: 'Milestones' }, { label: '' }]}>
+            {d.creators.map(c => (
+              <Row key={c.id}>
+                <Cell className="text-white">{c.name} {!c.active && <Badge>Off</Badge>}</Cell>
+                <Cell><Badge tone="warning">{c.code}</Badge> <span className="text-[10px] text-white/30">{c.commission}%</span></Cell>
+                <Cell>{fmt(c.supporters)}</Cell>
+                <Cell>{fmt(c.buyers)}</Cell>
+                <Cell>{fmt(c.earnedMonth)} / {fmt(c.earnedTotal)} ⛃</Cell>
+                <Cell>{c.milestones.filter(m => m.reached).length} / {c.milestones.length}</Cell>
+                <Cell align="right">
+                  <div className="flex justify-end gap-1">
+                    <Button size="sm" onClick={() => setEdit(c)}>Edit</Button>
+                    <Button size="sm" variant="subtle" icon={UserMinus} onClick={() => removePartner(c)} />
+                  </div>
+                </Cell>
+              </Row>
+            ))}
+          </Table>
+        )}
+      </Panel>
+
+      <Panel title="Rules for all creators" actions={<Button variant="primary" onClick={saveSettings}>Save</Button>}
+        description="A player's creator code runs out after the given days. Commission only on normal coins (not bound daily coins). Milestones count different players who bought with the code; reaching one creates redeem codes for the creator to give away.">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Code runs out after (days)"><TextInput value={String(s.days)} onChange={v => setS(p => ({ ...p, days: num(v) }))} /></Field>
+          <Field label="Default commission %"><TextInput value={String(s.commission)} onChange={v => setS(p => ({ ...p, commission: num(v) }))} /></Field>
+          <Field label="Max coins per creator per month"><TextInput value={String(s.monthlyCap)} onChange={v => setS(p => ({ ...p, monthlyCap: num(v) }))} /></Field>
+        </div>
+        <div className="mt-4">
+          <Table columns={[{ label: 'Id' }, { label: 'Buyers needed' }, { label: 'Codes' }, { label: 'Coins per code' }, { label: 'Partner item # (empty = none)' }, { label: '' }]}>
+            {s.milestones.map((m, i) => (
+              <Row key={i}>
+                <Cell><TextInput value={m.id} onChange={v => setM(i, 'id', v)} /></Cell>
+                <Cell><TextInput value={String(m.buyers)} onChange={v => setM(i, 'buyers', num(v))} /></Cell>
+                <Cell><TextInput value={String(m.count)} onChange={v => setM(i, 'count', num(v))} /></Cell>
+                <Cell><TextInput value={String(m.credits || 0)} onChange={v => setM(i, 'credits', num(v))} /></Cell>
+                <Cell><TextInput value={m.partnerItem === null || m.partnerItem === undefined ? '' : String(m.partnerItem)} onChange={v => setM(i, 'partnerItem', num(v))} /></Cell>
+                <Cell align="right"><Button size="sm" variant="subtle" icon={Trash2} onClick={() => setS(p => ({ ...p, milestones: p.milestones.filter((_, j) => j !== i) }))} /></Cell>
+              </Row>
+            ))}
+          </Table>
+          <Button className="mt-3" icon={Award} onClick={() => setS(p => ({ ...p, milestones: [...p.milestones, { id: `m${Date.now() % 100000}`, buyers: 200, count: 20, credits: 500, partnerItem: null }] }))}>Add milestone</Button>
+        </div>
+      </Panel>
+
+      <Modal open={Boolean(edit)} onClose={() => setEdit(null)} title={edit ? `Creator ${edit.name}` : ''} width="max-w-xl">
+        {edit && <CreatorEdit c={edit} items={items} onCancel={() => setEdit(null)} onDone={() => { setEdit(null); load() }} />}
+      </Modal>
+    </div>
+  )
+}

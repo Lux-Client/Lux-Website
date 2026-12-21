@@ -1500,7 +1500,7 @@ function createLuxRouter(options = {}) {
     router.get('/admin/prices', wrap(async (req, res) => {
         requireAdmin(req);
         await loadPrices(true);
-        const items = [...new Set([...Object.keys(shop.PRICES), ...prices.overrides.keys()])].map((item) => ({
+        const items = [...new Set([...Object.keys(shop.PRICES), ...Object.keys(shop.EXCLUSIVE), ...prices.overrides.keys()])].map((item) => ({
             item,
             name: shop.itemName(item),
             category: shop.category(item),

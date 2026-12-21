@@ -9,6 +9,8 @@ const COLUMNS = [
       { label: 'Lux Launcher', to: '/#features' },
       { label: 'Lux Client mod', to: '/client' },
       { label: 'Capes', to: '/capes' },
+      { label: 'Streak leaderboard', to: '/leaderboard' },
+      { label: 'Creator codes', to: '/creator' },
       { label: 'Extensions', to: '/extensions' },
       { label: 'Changelog', to: '/changelog' },
     ],

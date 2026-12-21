@@ -47,7 +47,7 @@ const EMPTY = {
   perPlayer: '1', maxPlayers: '', startsAt: '', expiresAt: '',
 }
 
-function ItemPicker({ items, value, onChange }) {
+export function ItemPicker({ items, value, onChange }) {
   const [q, setQ] = useState('')
   const byId = useMemo(() => Object.fromEntries((items || []).map(i => [i.item, i])), [items])
   const shown = useMemo(() => (items || [])

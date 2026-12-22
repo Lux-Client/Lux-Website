@@ -183,7 +183,7 @@ const PRICES = {
     'cosmetic:aura_firework_2026': 4000,
     // partner cosmetics: for sale to everybody, the partner gets them for free (luxCreators)
     'cosmetic:shield_partner_op': 3000, 'cosmetic:trail_partner_op': 3000,
-    'cosmetic:kill_partner_op': 3000
+    'cosmetic:kill_partner_op': 3000, 'cosmetic:hit_partner_op': 2500
 };
 
 /* Items that exist but are never sold on their own: bundle-only pieces.

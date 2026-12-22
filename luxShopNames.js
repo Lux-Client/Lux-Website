@@ -240,6 +240,10 @@ module.exports = {
         "name": "OP Partner Kill Effect",
         "category": "Kill effects"
     },
+    "cosmetic:hit_partner_op": {
+        "name": "OP Partner Hit Effect",
+        "category": "Hit effects"
+    },
     "cosmetic:top_hat": {
         "name": "Top hat",
         "category": "Head"

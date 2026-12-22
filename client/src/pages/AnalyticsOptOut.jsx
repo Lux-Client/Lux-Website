@@ -38,7 +38,7 @@ Website-created codes expire after **5 days**. Launcher account codes expire aft
 
 In the Lux Launcher, go to **Settings → Privacy** and turn off **"Share anonymous usage data"**. This immediately stops the launcher from sending session data (whether you're playing) and download tracking — no restart required. Functional modpack-code data is retained only when you actively create or use share codes, independent of this setting. The setting also applies to the Lux Client mod: with the same Minecraft account you are no longer counted there either, even if you start the game without the launcher.
 
-If you only use the Lux Client mod, open its module menu, go to **Friends** and turn off **"Count me in the online statistics"**.`
+If you only use the Lux Client mod, open its module menu, right-click **Friend List** and turn off **"Count me in the online statistics"**.`
 
 export default function AnalyticsOptOut() {
   return (

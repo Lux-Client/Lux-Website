@@ -26,6 +26,17 @@
   * {
     box-sizing: border-box;
   }
+
+  /* The opened list is drawn by the browser: without its own colors it is white with our white text. */
+  select {
+    color-scheme: dark;
+  }
+
+  select option,
+  select optgroup {
+    background-color: #161616;
+    color: #e8e8e8;
+  }
 }
 
 @layer components {

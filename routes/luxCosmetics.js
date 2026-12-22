@@ -56,6 +56,11 @@ const PLAYTIME_FLUSH_MS = 60 * 1000;
 const FREE_SHOP_ITEM = 'shop:all';
 
 const UUID_RE = /^[0-9a-f]{32}$/;
+/** Texture name on textures.minecraft.net (SHA-256; Mojang drops leading zeros). */
+const SKIN_RE = /^[0-9a-f]{32,64}$/;
+/** A changed skin is passed on this long. After that everybody has joined a server again and
+    Minecraft itself delivers the current skin. */
+const SKIN_MS = 24 * 60 * 60 * 1000;
 const HASH_RE = /^[0-9a-f]{64}$/;
 
 class HttpError extends Error {
@@ -674,6 +679,12 @@ function createLuxRouter(options = {}) {
         return out;
     }
 
+    /** The skin somebody changed to a short while ago, or null (Minecraft's own data is right then). */
+    function recentSkin(text) {
+        const s = parse(text);
+        return s && Number(s.at) > now() - SKIN_MS ? s : null;
+    }
+
     /** The mod's own view: includes the review state of its own picture. */
     async function ownProfile(uuid) {
         const [rows] = await pool.query(
@@ -690,7 +701,7 @@ function createLuxRouter(options = {}) {
         }
         return {
             uuid: p.uuid, name: p.name, cape, nameStyle: parse(p.name_style),
-            cosmetics: parse(p.cosmetics), capeReview, linked: p.linked || null,
+            cosmetics: parse(p.cosmetics), skin: recentSkin(p.skin), capeReview, linked: p.linked || null,
             credits: Number(p.credits || 0) + Number(p.bound_credits || 0), bound: Number(p.bound_credits || 0),
             partner: Boolean(p.partner), rev: Number(p.rev || 0),
             gifts: await unseenGifts(p.uuid)
@@ -806,6 +817,19 @@ function createLuxRouter(options = {}) {
         res.json(profile);
     }));
 
+    // Skin changed in the mod or the launcher. Minecraft servers only send skins when somebody joins,
+    // so Lux players get the new one from here. Only the texture name is stored; clients load the
+    // picture from Mojang, nobody can show a picture that Mojang does not host.
+    router.post('/me/skin', writeLimiter, wrap(async (req, res) => {
+        const p = await requireMod(req);
+        const { hash, slim } = req.body || {};
+        if (typeof hash !== 'string' || !SKIN_RE.test(hash)) throw new HttpError(400, 'Invalid skin.');
+        const skin = { hash, slim: slim === true, at: now() };
+        await pool.query('UPDATE lux_players SET skin = ? WHERE uuid = ?', [JSON.stringify(skin), p.uuid]);
+        await bumpRev([p.uuid]);
+        res.json({ skin });
+    }));
+
     router.post('/me/ping', wrap(async (req, res) => {
         const p = await requireMod(req);
         await pool.query('UPDATE lux_players SET last_seen = ? WHERE uuid = ?', [now(), p.uuid]);
@@ -843,7 +867,7 @@ function createLuxRouter(options = {}) {
         const out = {};
         if (uuids.length) {
             const [rows] = await pool.query(
-                `SELECT uuid, name, cape, name_style, cosmetics, rev, free_shop_at, partner FROM lux_players WHERE last_seen > ? AND uuid IN (${uuids.map(() => '?').join(',')})`,
+                `SELECT uuid, name, cape, name_style, cosmetics, skin, rev, free_shop_at, partner FROM lux_players WHERE last_seen > ? AND uuid IN (${uuids.map(() => '?').join(',')})`,
                 [now() - ONLINE_MS, ...uuids]
             );
             const capes = rows.map((r) => parse(r.cape));
@@ -877,6 +901,7 @@ function createLuxRouter(options = {}) {
                     cape: publicCape(capes[i], approved),
                     nameStyle: safe(cleanNameStyle, parse(r.name_style), owned),
                     cosmetics: safe(cleanCosmetics, parse(r.cosmetics), owned),
+                    skin: recentSkin(r.skin),
                     partner: Boolean(r.partner),
                     rev: Number(r.rev || 0)
                 };

@@ -17,6 +17,8 @@ async function createLuxTables(connection) {
     `);
     await connection.query('CREATE INDEX IF NOT EXISTS idx_lux_players_user_id ON lux_players(user_id)');
     await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS cosmetics TEXT');
+    // Skin changed while the game runs: { hash, slim, at }, hash = texture on textures.minecraft.net.
+    await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS skin TEXT');
     // Lux Credits (only handed out by admins) and when the profile last changed (clients refetch then).
     await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS credits INTEGER NOT NULL DEFAULT 0');
     await connection.query('ALTER TABLE lux_players ADD COLUMN IF NOT EXISTS rev BIGINT NOT NULL DEFAULT 0');

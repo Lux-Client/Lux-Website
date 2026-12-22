@@ -109,6 +109,29 @@ async function main() {
         assert.strictEqual(players.body.players[BOB].nameStyle.color, 3);
     });
 
+    await test('a changed skin reaches other Lux players without a rejoin', async () => {
+        const live = async () => (await h.request({ method: 'POST', url: '/api/lux/live', token: alice, body: { uuids: [BOB] } })).body.players[BOB].rev;
+        const seen = async () => (await h.request({ url: `/api/lux/players?uuids=${BOB}`, token: alice })).body.players[BOB].skin;
+        const post = (token, body) => h.request({ method: 'POST', url: '/api/lux/me/skin', token, body });
+        assert.strictEqual(await seen(), null);
+        const before = await live();
+        const hash = 'ab'.repeat(32);
+        assert.strictEqual((await post(undefined, { hash })).status, 401);
+        for (const bad of [{}, { hash: 'https://evil.example/x.png' }, { hash: '../x' }, { hash: 'A'.repeat(64) }]) {
+            assert.strictEqual((await post(bob, bad)).status, 400);
+        }
+        const res = await post(bob, { hash, slim: true });
+        assert.strictEqual(res.status, 200);
+        assert.ok(await live() > before, 'the live poll shows the change');
+        const skin = await seen();
+        assert.strictEqual(skin.hash, hash);
+        assert.strictEqual(skin.slim, true);
+        assert.deepStrictEqual((await h.request({ url: '/api/lux/me', token: bob })).body.skin, skin);
+        // a day later Minecraft's own data is used again
+        await h.pool.query('UPDATE lux_players SET skin = ? WHERE uuid = ?', [JSON.stringify({ ...skin, at: Date.now() - 25 * 3600 * 1000 }), BOB]);
+        assert.strictEqual(await seen(), null);
+    });
+
     await test('cosmetics are shared with other players and checked', async () => {
         const cosmetics = { head: { id: 'top_hat', color: 0x112233 }, wings: { id: 'angel_wings', rainbow: true }, bogus: { id: 'x' } };
         const line = await h.request({

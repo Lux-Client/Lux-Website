@@ -148,6 +148,76 @@ async function main() {
         second.destroy();
     });
 
+    // The two ways in that also work behind a filter that only lets Minecraft traffic through.
+    const loginStart = host.packet(0, Buffer.concat([host.mcString('LuxHost'), Buffer.alloc(16)]));
+    const wrap = (line) => Buffer.concat([handshake(host.RELAY_ADDRESS, 2), loginStart, Buffer.from(line)]);
+    const web = require('http').createServer((req, res) => res.end('web'));
+    const io = new (require('socket.io').Server)(web); // shares the web server, like in server.js
+    relay.attachWebSocket(web);
+    await new Promise((r) => web.listen(0, '127.0.0.1', r));
+    const { WebSocket, createWebSocketStream } = require('ws');
+    const viaWs = async () => {
+        const ws = new WebSocket(`ws://127.0.0.1:${web.address().port}${host.WS_PATH}`);
+        await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
+        const s = createWebSocketStream(ws);
+        s.on('error', () => {});
+        return s;
+    };
+    const ways = {
+        'Minecraft login on the port': { open: () => connect(port), first: wrap },
+        WebSocket: { open: viaWs, first: (l) => Buffer.from(l) },
+    };
+    for (const [name, way] of Object.entries(ways)) {
+        await test(`host and data connection through: ${name}`, async () => {
+            const c = await way.open();
+            const got = lines(c);
+            const first = way.first(`LUXH ${'b'.repeat(64)} 1.43.21\n`);
+            for (let i = 0; i < first.length; i += 7) { // in small pieces
+                c.write(first.slice(i, i + 7));
+                await sleep(2);
+            }
+            await waitFor(() => got.length);
+            assert.strictEqual(got[0], 'OK bob.host.pluginhub.de');
+            const player = await connect(port);
+            const back = [];
+            player.on('data', (d) => back.push(d));
+            player.write(handshake('bob.host.pluginhub.de', 2));
+            const id = (await waitFor(() => got.find((l) => l.startsWith('OPEN ')))).split(' ')[1];
+            const data = await way.open();
+            let received = 0;
+            data.on('data', (d) => { received += d.length; });
+            data.write(way.first(`LUXD ${id}\n`));
+            await waitFor(() => received > 0);
+            const big = require('crypto').randomBytes(3 * 1024 * 1024);
+            for (let i = 0; i < big.length; i += 16384) data.write(big.slice(i, i + 16384));
+            await waitFor(() => back.reduce((a, b) => a + b.length, 0) === big.length, 10000);
+            assert.ok(Buffer.concat(back).equals(big), 'bytes arrive unchanged');
+            const before = received;
+            player.write(big);
+            await waitFor(() => received === before + big.length, 10000);
+            player.destroy();
+            await waitFor(() => relay.worlds()[0].players === 0);
+            c.write('STOP\n');
+            await waitFor(() => got.includes('BYE stopped'));
+            assert.strictEqual(relay.worlds().length, 0);
+        });
+        await test(`bad token gets a readable answer through: ${name}`, async () => {
+            const c = await way.open();
+            const got = lines(c);
+            c.write(way.first('LUXH nope 1\n'));
+            await waitFor(() => got.length);
+            assert.ok(got[0].startsWith('ERR'));
+            c.destroy();
+        });
+    }
+    await test('events for the admin panel, without tokens', () => {
+        const text = JSON.stringify(relay.events());
+        assert.ok(/Bob: world opened \(WebSocket, mod 1\.43\.21\)/.test(text), text);
+        assert.ok(!text.includes('bbbbbbbb'));
+    });
+    io.close();
+    web.close();
+
     await test('traffic is stored per hour', async () => {
         await relay.flush();
         const [rows] = await h.pool.query('SELECT * FROM lux_host_traffic');

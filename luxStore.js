@@ -268,12 +268,16 @@ function attachStore(router, ctx) {
         return added === undefined || added === 0 ? false : t - added < NEW_MS;
     }
 
+    /**
+     * What cannot be bought on its own right now is not shown in the shop at all: not released yet,
+     * sale window over, not in today's rotation, or only part of a bundle (seen in the bundle itself).
+     */
     function hiddenItems(t = now()) {
-        const out = new Set();
-        for (const item of Object.keys(ctx.priceList())) if (unreleased(item, t)) out.add(item);
-        for (const w of state.windows.keys()) if (unreleased(w, t)) out.add(w);
-        for (const b of state.bundles) for (const i of b.items) if (unreleased(i, t)) out.add(i);
-        return [...out];
+        const known = new Set([
+            ...Object.keys(shop.PRICES), ...Object.keys(shop.EXCLUSIVE), ...Object.keys(ctx.priceList()),
+            ...state.windows.keys(), ...state.pool, ...state.bundles.flatMap((b) => b.items)
+        ]);
+        return [...known].filter((item) => !offer(item, t));
     }
 
     /** What an item costs right now and until when, or null if it cannot be bought now. */

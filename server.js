@@ -1876,6 +1876,7 @@ app.use('/api/lux', luxRouter);
 luxOnlineClients = () => luxRouter.luxFriends.onlineClients();
 // Host World relay: Minecraft port for <name>.host.pluginhub.de (Coolify must publish this port).
 if (process.env.LUX_HOST_RELAY !== 'off') {
+    luxRouter.luxHost.attachWebSocket(server);
     luxRouter.luxHost.listen(Number(process.env.LUX_HOST_PORT || 25565), (port) => console.log(`[LuxHost] relay on port ${port}`));
 }
 

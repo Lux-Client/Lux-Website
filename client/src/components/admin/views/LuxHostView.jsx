@@ -96,12 +96,27 @@ export default function LuxHostView() {
                   <td>{w.players}</td>
                   <td className="text-white/70">{bytes(w.bytesIn + w.bytesOut)}</td>
                   <td className="text-white/50">{fmtDate(w.since)}</td>
-                  <td className="text-white/40">{w.version}</td>
+                  <td className="text-white/40" title={w.via}>{w.version}</td>
                   <td className="text-right"><Button size="sm" variant="danger" icon={Power} onClick={() => close(w)}>Close</Button></td>
                 </tr>
               ))}
             </tbody>
           </table>
+        )}
+      </Panel>
+
+      <Panel title="Recent events" description="Worlds opened and closed, refused hosts and failed connections since the last server start.">
+        {(data.events || []).length === 0 ? (
+          <p className="py-4 text-center text-sm text-white/30">Nothing has happened yet.</p>
+        ) : (
+          <ul className="max-h-64 overflow-y-auto text-sm">
+            {data.events.map((e, i) => (
+              <li key={i} className="flex gap-3 border-t border-white/[0.06] py-1.5 first:border-t-0">
+                <span className="shrink-0 text-white/40">{fmtDate(e.at)}</span>
+                <span className="text-white/70">{e.text}{e.times > 1 ? ` (${e.times}x)` : ''}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </Panel>
 

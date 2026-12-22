@@ -10,10 +10,18 @@
      then just copies bytes both ways. No host online: a red "offline" line in the server list and a
      friendly kick message when joining.
 
+   Protection in front of the server may only let Minecraft traffic through on port 25565 and silently
+   drop everything else. The host's mod therefore has two ways to reach the relay (it tries them in
+   this order); after the opening both speak exactly the lines above:
+   1. port 25565, starting with a normal Minecraft login to "lux-relay.host.pluginhub.de"
+      (handshake + login start), directly followed by the LUXH / LUXD line;
+   2. a WebSocket on the website (wss://<site>/api/lux/host/ws), where the bytes are binary messages.
+
    Traffic is counted per world and per hour (table lux_host_traffic) for the admin panel. */
 
 const net = require('net');
 const crypto = require('crypto');
+const { WebSocketServer, createWebSocketStream } = require('ws');
 const pool = require('./database');
 
 const DOMAIN = (process.env.LUX_HOST_DOMAIN || 'host.pluginhub.de').toLowerCase();
@@ -22,6 +30,10 @@ const HANDSHAKE_TIMEOUT_MS = 8000;
 const PING_MS = 20000;
 const DEAD_MS = 65000;
 const MAX_PLAYERS_PER_WORLD = 50;
+/** Not a possible player name (hyphen), so it never collides with a world. */
+const RELAY_ADDRESS = `lux-relay.${DOMAIN}`;
+const WS_PATH = '/api/lux/host/ws';
+const MAX_EVENTS = 60;
 
 async function createHostTables(connection) {
     await connection.query(`
@@ -115,6 +127,18 @@ function createRelay({ tokenPlayer, log = () => {} }) {
     let last = { in: 0, out: 0, at: Date.now() };
     const hours = new Map(); // hour start -> { in, out, players, worlds }
     let server = null;
+    const events = []; // newest last, shown in the admin panel
+    const event = (text) => {
+        const lastEvent = events[events.length - 1];
+        if (lastEvent && lastEvent.text === text) {
+            lastEvent.at = Date.now();
+            lastEvent.times++;
+        } else {
+            events.push({ at: Date.now(), text, times: 1 });
+            if (events.length > MAX_EVENTS) events.shift();
+        }
+        log(`[LuxHost] ${text}`);
+    };
 
     const hourKey = (t = Date.now()) => Math.floor(t / 3600000) * 3600000;
     function bucket() {
@@ -145,11 +169,11 @@ function createRelay({ tokenPlayer, log = () => {} }) {
     function closeWorld(world, reason) {
         if (worlds.get(world.key) === world) worlds.delete(world.key);
         try {
-            world.control.write(`BYE ${reason}\n`);
+            world.control.end(`BYE ${reason}\n`);
         } catch {
             // gone
         }
-        world.control.destroy();
+        setTimeout(() => world.control.destroy(), 1000).unref();
         for (const s of world.players) s.destroy();
         world.players.clear();
         for (const [id, p] of pending) {
@@ -159,7 +183,7 @@ function createRelay({ tokenPlayer, log = () => {} }) {
                 pending.delete(id);
             }
         }
-        log(`[LuxHost] ${world.name} closed (${reason})`);
+        event(`${world.name}: world closed (${reason})`);
     }
 
     function offline(socket, hs, text) {
@@ -188,11 +212,12 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         }
     }
 
-    function handleControl(socket, line, rest) {
+    function handleControl(socket, line, rest, via) {
         const [, token, version] = line.split(' ');
         socket.pause();
         Promise.resolve(tokenPlayer(token)).then((player) => {
             if (!player || !player.name) {
+                event(`Host refused: not signed in with Lux (${via})`);
                 socket.end('ERR Not signed in with Lux.\n');
                 return;
             }
@@ -201,12 +226,12 @@ function createRelay({ tokenPlayer, log = () => {} }) {
             if (old) closeWorld(old, 'replaced');
             const world = {
                 key, name: player.name, uuid: player.uuid, control: socket, players: new Set(), version: version || '?',
-                since: Date.now(), seen: Date.now(), bytesIn: 0, bytesOut: 0, hostPlayers: 0
+                via, since: Date.now(), seen: Date.now(), bytesIn: 0, bytesOut: 0, hostPlayers: 0
             };
             worlds.set(key, world);
             peaks();
             socket.write(`OK ${addressOf(key)}\n`);
-            log(`[LuxHost] ${player.name} hosts ${addressOf(key)}`);
+            event(`${player.name}: world opened (${via}, mod ${world.version})`);
             let buf = rest.toString('utf8');
             const onLine = (l) => {
                 world.seen = Date.now();
@@ -228,7 +253,10 @@ function createRelay({ tokenPlayer, log = () => {} }) {
             socket.on('close', gone);
             socket.on('error', gone);
             socket.resume();
-        }).catch(() => socket.destroy());
+        }).catch((e) => {
+            event(`Host sign-in failed: ${e.message}`);
+            socket.destroy();
+        });
     }
 
     function handleData(socket, line, rest) {
@@ -291,19 +319,33 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         const id = crypto.randomBytes(8).toString('hex');
         const timer = setTimeout(() => {
             pending.delete(id);
+            event(`${world.name}: a player could not join, the host opened no data connection`);
             offline(socket, hs, 'The host is not responding.');
         }, OPEN_TIMEOUT_MS);
         pending.set(id, { world, player: socket, buffered, timer });
         world.control.write(`OPEN ${id}\n`);
     }
 
-    function onConnection(socket) {
-        socket.setNoDelay(true);
+    function onConnection(socket, via = 'port 25565') {
+        if (socket.setNoDelay) socket.setNoDelay(true);
         let buf = Buffer.alloc(0);
-        const timer = setTimeout(() => socket.destroy(), HANDSHAKE_TIMEOUT_MS);
+        let wrapped = 0; // 1 = Minecraft handshake to RELAY_ADDRESS seen, 2 = its login start seen too
+        const timer = setTimeout(() => {
+            if (!buf.length && !wrapped) event(`A connection sent no data for ${HANDSHAKE_TIMEOUT_MS / 1000} s (${via}) - dropped by a filter in front of the server?`);
+            socket.destroy();
+        }, HANDSHAKE_TIMEOUT_MS);
         const onData = (d) => {
             buf = Buffer.concat([buf, d]);
             try {
+                if (wrapped === 1) {
+                    const len = readVarInt(buf, 0);
+                    if (!len) return;
+                    if (len.value <= 0 || len.value > 1024) throw new Error('bad login start');
+                    if (buf.length < len.pos + len.value) return;
+                    buf = buf.slice(len.pos + len.value);
+                    wrapped = 2;
+                }
+                if (wrapped === 2 && buf.length < 4) return;
                 if (buf.length >= 4 && (buf.slice(0, 4).toString() === 'LUXH' || buf.slice(0, 4).toString() === 'LUXD')) {
                     const nl = buf.indexOf(10);
                     if (nl < 0) {
@@ -314,10 +356,11 @@ function createRelay({ tokenPlayer, log = () => {} }) {
                     socket.off('data', onData);
                     const line = buf.slice(0, nl).toString('utf8').trim();
                     const rest = buf.slice(nl + 1);
-                    if (line.startsWith('LUXH')) handleControl(socket, line, rest);
+                    if (line.startsWith('LUXH')) handleControl(socket, line, rest, wrapped ? `${via}, Minecraft login` : via);
                     else handleData(socket, line, rest);
                     return;
                 }
+                if (wrapped) throw new Error('no relay line');
                 if (buf[0] === 0xfe) {
                     socket.destroy(); // very old server list ping
                     return;
@@ -325,6 +368,12 @@ function createRelay({ tokenPlayer, log = () => {} }) {
                 const hs = parseHandshake(buf);
                 if (!hs) {
                     if (buf.length > 2048) socket.destroy();
+                    return;
+                }
+                if (hs.nextState === 2 && hs.address.toLowerCase() === RELAY_ADDRESS) {
+                    wrapped = 1;
+                    buf = buf.slice(hs.end);
+                    if (buf.length) onData(Buffer.alloc(0));
                     return;
                 }
                 clearTimeout(timer);
@@ -377,10 +426,18 @@ function createRelay({ tokenPlayer, log = () => {} }) {
 
     return {
         listen(port, cb) {
-            server = net.createServer(onConnection);
+            server = net.createServer((s) => onConnection(s));
             server.on('error', (e) => log(`[LuxHost] relay error: ${e.message}`));
             server.listen(port, () => cb && cb(server.address().port));
             return server;
+        },
+        /** Second way in for hosts: a WebSocket on the web server (works wherever the website works). */
+        attachWebSocket(httpServer) {
+            const wss = new WebSocketServer({ noServer: true, perMessageDeflate: false, maxPayload: 256 * 1024 });
+            httpServer.on('upgrade', (req, socket, head) => {
+                if (String(req.url).split('?')[0] !== WS_PATH) return; // Socket.IO
+                wss.handleUpgrade(req, socket, head, (ws) => onConnection(createWebSocketStream(ws), 'WebSocket'));
+            });
         },
         close() {
             for (const w of [...worlds.values()]) closeWorld(w, 'server stops');
@@ -391,9 +448,10 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         flush,
         rate: () => rate,
         total: () => ({ ...total }),
+        events: () => [...events].reverse(),
         worlds: () => [...worlds.values()].map((w) => ({
             name: w.name, address: addressOf(w.key), players: w.players.size, reportedPlayers: w.hostPlayers,
-            bytesIn: w.bytesIn, bytesOut: w.bytesOut, since: w.since, version: w.version
+            bytesIn: w.bytesIn, bytesOut: w.bytesOut, since: w.since, version: w.version, via: w.via
         })),
         closeWorld: (name) => {
             const w = worlds.get(String(name).toLowerCase());
@@ -435,7 +493,7 @@ function attachHost(router, ctx) {
         const [m] = await pool.query('SELECT bytes_in, bytes_out FROM lux_host_traffic WHERE hour_start >= ?', [monthStart.getTime()]);
         const month = m.reduce((a, r) => ({ in: a.in + Number(r.bytes_in), out: a.out + Number(r.bytes_out) }), { in: 0, out: 0 });
         res.json({
-            domain: DOMAIN, rate: relay.rate(), worlds: relay.worlds(),
+            domain: DOMAIN, rate: relay.rate(), worlds: relay.worlds(), events: relay.events(),
             hours: hours.filter((h) => h.hour >= Date.now() - 48 * 3600000), days: [...days.values()], month
         });
     }));
@@ -449,4 +507,4 @@ function attachHost(router, ctx) {
     return relay;
 }
 
-module.exports = { attachHost, createRelay, createHostTables, nameFromAddress, parseHandshake, packet, mcString, varInt, DOMAIN };
+module.exports = { attachHost, createRelay, createHostTables, nameFromAddress, parseHandshake, packet, mcString, varInt, DOMAIN, RELAY_ADDRESS, WS_PATH };

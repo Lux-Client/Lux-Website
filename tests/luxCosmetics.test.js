@@ -596,6 +596,7 @@ async function main() {
         }
     });
 
+    const shopItems = require('../luxShop');
     await test('daily shop: unreleased items stay hidden, "Save today" keeps the new discount', async () => {
         const T = require('../luxTime');
         const realNow = Date.now;
@@ -622,6 +623,11 @@ async function main() {
             assert.ok(!s.body.hidden.includes('cosmetic:shield_partner_op'), 'appears with its bundle');
             assert.ok('cosmetic:shield_partner_op' in s.body.prices);
             assert.ok(s.body.hidden.includes('cosmetic:aura_firework_2026'), 'aura waits for 02.01.');
+            // bundle-only pieces are never shown on their own, before and after their bundle starts
+            assert.ok(s.body.hidden.includes('cosmetic:firework_wings_2026'));
+            for (const i of [...Object.keys(shopItems.PRICES), ...Object.keys(shopItems.EXCLUSIVE)]) {
+                assert.ok(i in s.body.prices || s.body.owned.includes(i) || s.body.hidden.includes(i), i + ' has a price or is hidden');
+            }
             // "Save today" also stores the discount
             const put = await h.request({ method: 'PUT', url: '/api/lux/admin/store/rotation', body: { day: T.day(clock), items: [], size: 8, discount: 15 } });
             assert.strictEqual(put.status, 200, JSON.stringify(put.body));

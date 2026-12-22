@@ -156,6 +156,7 @@ export default function LuxCreatorsView() {
                       <option value="">None</option>
                       <option value="0">1st partner cosmetic (e.g. shield)</option>
                       <option value="1">2nd partner cosmetic (e.g. trail)</option>
+                      <option value="2">3rd partner cosmetic (e.g. kill effect)</option>
                       <option value="all">All partner cosmetics</option>
                     </select>
                   </Field>

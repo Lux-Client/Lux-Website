@@ -741,6 +741,7 @@ async function main() {
             const forSale = await h.request({ url: '/api/lux/shop', token: alice });
             const leo = forSale.body.bundles.find((x) => x.slug === 'partner-itzleobtw');
             assert.ok(leo && leo.name === 'ItzLeoBTW Bundle' && leo.price < leo.original, JSON.stringify(forSale.body.bundles));
+            assert.ok(leo.items.some((x) => (x.item || x) === 'cosmetic:kill_partner_op'), 'kill effect is in the partner bundle');
             await h.request({ method: 'PUT', url: '/api/lux/admin/creators-settings', body: {
                 days: 14, commission: 10, monthlyCap: 10000,
                 milestones: [{ id: 'm1', buyers: 1, count: 3, credits: 100 }, { id: 'm2', buyers: 2, count: 2, credits: 0, partnerItem: 0 }]

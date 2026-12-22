@@ -236,6 +236,10 @@ module.exports = {
         "name": "OP Partner Trail",
         "category": "Trails"
     },
+    "cosmetic:kill_partner_op": {
+        "name": "OP Partner Kill Effect",
+        "category": "Kill effects"
+    },
     "cosmetic:top_hat": {
         "name": "Top hat",
         "category": "Head"

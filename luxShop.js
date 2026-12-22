@@ -182,7 +182,8 @@ const PRICES = {
     // Limited Edition 2026 (sold only in its sale window, see lux_item_windows)
     'cosmetic:aura_firework_2026': 4000,
     // partner cosmetics: for sale to everybody, the partner gets them for free (luxCreators)
-    'cosmetic:shield_partner_op': 3000, 'cosmetic:trail_partner_op': 3000
+    'cosmetic:shield_partner_op': 3000, 'cosmetic:trail_partner_op': 3000,
+    'cosmetic:kill_partner_op': 3000
 };
 
 /* Items that exist but are never sold on their own: bundle-only pieces.

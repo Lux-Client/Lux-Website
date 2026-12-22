@@ -1,18 +1,10 @@
 import PageShell from '../components/PageShell'
 import MarkdownContent from '../components/MarkdownContent'
 
-const content = `## Information according to Section 5 TMG
-
-John Doe  
-Sample Street 1  
-12345 Sample City  
-Germany
-
-> These details are placeholders and still need to be replaced by the actual operator.
+const content = `## Imprint
 
 ## Contact
 
-- Phone: +49 (0) 123 44 55 66
 - Email: info@pluginhub.de
 
 ## Responsible for content according to Section 55 Abs. 2 RStV

@@ -4,8 +4,8 @@
    - Sale window (lux_item_windows): the item can only be bought between starts_at and ends_at.
      Outside it is not in the shop at all (owners keep it). "limited" marks Limited Edition items,
      the mod puts them at the top of the start page with a countdown.
-   - Daily rotation: every day at midnight German time the server picks `size` items for
-     "Heute im Shop". They are cheaper by `discount` percent until midnight. Items in the rotation
+   - Daily rotation: every day at 00:00 UTC the server picks `size` items for
+     "Heute im Shop". They are cheaper by `discount` percent until 00:00 UTC. Items in the rotation
      pool (lux_rotation_pool) can ONLY be bought on days they are in the rotation. With an empty
      pool the rotation is picked from the whole shop (then it is a daily deal, nothing disappears).
    - Bundles: several items for the sum of their values minus a discount. Pieces that are not
@@ -13,7 +13,7 @@
    - Bound coins (lux_players.bound_credits) come from daily rewards: they pay for your own
      purchases first, but never for gifts to other players (no farming with second accounts).
 
-   The shop version the mod watches in /live goes up with every change here and at midnight, so an
+   The shop version the mod watches in /live goes up with every change here and at 00:00 UTC, so an
    open shop reloads by itself when the rotation changes. */
 
 const pool = require('./database');
@@ -157,7 +157,7 @@ function attachStore(router, ctx) {
 
     async function load(force) {
         const t = now();
-        if (!force && t - state.at < RELOAD_MS && state.rotation.day === T.day(t)) return;
+        if (!force && t - state.at < RELOAD_MS && state.rotation.day === T.utc.day(t)) return;
         if (state.loading) return state.loading;
         state.loading = (async () => {
             try {
@@ -204,10 +204,10 @@ function attachStore(router, ctx) {
                     if (x.startsAt && x.startsAt <= t) version = Math.max(version, x.startsAt);
                     if (x.endsAt && x.endsAt <= t) version = Math.max(version, x.endsAt);
                 }
-                state.rotation = await rotationFor(T.day(t));
+                state.rotation = await rotationFor(T.utc.day(t));
                 rotationDiscount = Number((await getSetting('rotation', ROTATION_DEFAULT)).discount) || 0;
                 version = Math.max(version, state.rotation.version || 0);
-                state.version = Math.max(version, T.dayStart(T.day(t)));
+                state.version = Math.max(version, T.utc.dayStart(T.utc.day(t)));
                 state.at = now();
             } finally {
                 state.loading = null;
@@ -225,14 +225,14 @@ function attachStore(router, ctx) {
             && !state.windows.has(i) && !unreleased(i, t));
     }
 
-    /** The rotation of a German day; picked (and stored) the first time somebody asks for it. */
+    /** The rotation of a UTC day; picked (and stored) the first time somebody asks for it. */
     async function rotationFor(d) {
         const read = async () => {
             const [rows] = await pool.query('SELECT item, manual FROM lux_rotation_days WHERE day = ? ORDER BY pos, item', [d]);
             return rows;
         };
         let rows = await read();
-        if (rows.length === 0 && d === T.day(now())) {
+        if (rows.length === 0 && d === T.utc.day(now())) {
             const settings = await getSetting('rotation', ROTATION_DEFAULT);
             const size = Math.max(0, Math.min(30, Number(settings.size) || 0));
             const [prev] = await pool.query('SELECT item FROM lux_rotation_days WHERE day = ?', [T.addDays(d, -1)]);
@@ -293,12 +293,12 @@ function attachStore(router, ctx) {
         if (unreleased(item, t)) return null;
         const w = state.windows.get(item);
         if (w && ((w.startsAt && t < w.startsAt) || (w.endsAt && t >= w.endsAt))) return null;
-        const inRotation = state.rotation.day === T.day(t) && state.rotation.items.includes(item);
+        const inRotation = state.rotation.day === T.utc.day(t) && state.rotation.items.includes(item);
         if (state.pool.has(item) && !inRotation) return null;
         const discount = inRotation ? Math.max(0, Math.min(90, Number(rotationDiscount) || 0)) : 0;
         const price = base > 0 && discount ? Math.max(1, Math.round((base * (100 - discount)) / 100)) : base;
         let until = null;
-        if (inRotation) until = T.nextMidnight(t);
+        if (inRotation) until = T.utc.nextMidnight(t);
         if (w && w.endsAt) until = until ? Math.min(until, w.endsAt) : w.endsAt;
         return { price, base, until, limited: Boolean(w && w.limited), label: (w && w.label) || null, rotation: inRotation };
     }
@@ -343,11 +343,11 @@ function attachStore(router, ctx) {
         return {
             prices: currentPrices(t),
             offers,
-            rotation: { day: state.rotation.day, items: state.rotation.items.filter((i) => offer(i, t)), until: T.nextMidnight(t), discount: settings.discount },
+            rotation: { day: state.rotation.day, items: state.rotation.items.filter((i) => offer(i, t)), until: T.utc.nextMidnight(t), discount: settings.discount },
             limited: Object.keys(offers).filter((i) => offers[i].limited),
             bundles,
             hidden: hiddenItems(t),
-            nextReset: T.nextMidnight(t),
+            nextReset: T.utc.nextMidnight(t),
             serverNow: t
         };
     }
@@ -491,7 +491,7 @@ function attachStore(router, ctx) {
         requireAdmin(req);
         await load(true);
         const settings = await getSetting('rotation', ROTATION_DEFAULT);
-        res.json({ settings, ...adminView(), nextReset: T.nextMidnight(now()), today: T.day(now()) });
+        res.json({ settings, ...adminView(), nextReset: T.utc.nextMidnight(now()), today: T.utc.day(now()) });
     }));
 
     router.put('/admin/store/settings', wrap(async (req, res) => {
@@ -500,7 +500,7 @@ function attachStore(router, ctx) {
         if (!isInt(b.size, 0, 30) || !isInt(b.discount, 0, 90)) throw new HttpError(400, 'Size 0-30, discount 0-90 %.');
         await setSetting('rotation', { size: b.size, discount: b.discount }, admin.username);
         // today's automatic pick is rolled again with the new size
-        await pool.query('DELETE FROM lux_rotation_days WHERE day = ? AND manual = FALSE', [T.day(now())]);
+        await pool.query('DELETE FROM lux_rotation_days WHERE day = ? AND manual = FALSE', [T.utc.day(now())]);
         await audit(admin, 'lux_store.rotation', 'lux_store', 'rotation', `${b.size} items, ${b.discount} %`);
         await load(true);
         res.json({ success: true });
@@ -552,7 +552,7 @@ function attachStore(router, ctx) {
             }
         }
         await setSetting('rotation', await getSetting('rotation', ROTATION_DEFAULT), admin.username);
-        await pool.query('DELETE FROM lux_rotation_days WHERE day = ? AND manual = FALSE', [T.day(now())]);
+        await pool.query('DELETE FROM lux_rotation_days WHERE day = ? AND manual = FALSE', [T.utc.day(now())]);
         await audit(admin, 'lux_store.pool', 'lux_store', b.inPool === false ? 'remove' : 'add', items.join(' ').slice(0, 300));
         await load(true);
         res.json({ success: true, ...adminView() });
@@ -562,8 +562,8 @@ function attachStore(router, ctx) {
     router.put('/admin/store/rotation', wrap(async (req, res) => {
         const admin = requireAdmin(req);
         const b = req.body || {};
-        const d = String(b.day || T.day(now()));
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || T.diffDays(T.day(now()), d) < 0) throw new HttpError(400, 'Invalid day.');
+        const d = String(b.day || T.utc.day(now()));
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || T.diffDays(T.utc.day(now()), d) < 0) throw new HttpError(400, 'Invalid day.');
         const items = (Array.isArray(b.items) ? b.items : []).map(String).filter((i) => ctx.priceOf(i) !== null).slice(0, 30);
         await pool.query('DELETE FROM lux_rotation_days WHERE day = ?', [d]);
         for (let i = 0; i < items.length; i++) {

@@ -1001,7 +1001,7 @@ function createLuxRouter(options = {}) {
         }
         await loadPrices();
         res.set('Cache-Control', 'no-store');
-        // shop: changes with prices, rotation, limited windows, bundles and at German midnight (new daily shop)
+        // shop: changes with prices, rotation, limited windows, bundles and at 00:00 UTC (new daily shop)
         res.json({ players: out, now: t, shop: Math.max(prices.version, await store.version()), aliases });
     }));
 

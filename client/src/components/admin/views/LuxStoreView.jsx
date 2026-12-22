@@ -5,7 +5,7 @@ import { useDialog, useToast } from '../feedback'
 import { ItemPicker } from './LuxCodesView'
 import { call, countdown, fmt, fmtDate, fromLocalInput, toLocalInput } from './luxAdminApi'
 
-/* Daily shop: rotation (changes at midnight German time), limited items with a time window,
+/* Daily shop: rotation (changes at 00:00 UTC), limited items with a time window,
    and bundles. Every change reaches every open shop in the game within seconds. */
 
 const EMPTY_BUNDLE = { name: '', items: [], discount: '20', startsAt: '', endsAt: '', limited: false, active: true }
@@ -170,7 +170,7 @@ export default function LuxStoreView() {
     <div className="flex flex-col gap-5">
       <Panel
         title={`Today's shop (${d.today})`}
-        description={`Changes at midnight German time - in ${countdown(d.nextReset - now)}. Open shops in the game refresh by themselves.`}
+        description={`Changes at 00:00 UTC - in ${countdown(d.nextReset - now)}. Open shops in the game refresh by themselves.`}
         actions={<Button icon={RefreshCw} onClick={load}>Reload</Button>}
       >
         <div className="grid gap-4 md:grid-cols-[1fr_auto]">

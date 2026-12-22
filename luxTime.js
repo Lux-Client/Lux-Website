@@ -1,5 +1,6 @@
-/* Calendar days in German time (Europe/Berlin). Daily rewards and the daily shop rotation switch
-   at midnight German time for everybody, whatever clock the player's PC has. */
+/* Calendar days in German time (Europe/Berlin). Daily rewards switch at midnight German time for
+   everybody, whatever clock the player's PC has. The daily shop rotation (daily deals) switches at
+   00:00 UTC instead: it uses `utc` below. */
 
 const ZONE = 'Europe/Berlin';
 const fmt = new Intl.DateTimeFormat('en-CA', {
@@ -59,4 +60,11 @@ function month(t) {
     return day(t).slice(0, 7);
 }
 
-module.exports = { ZONE, day, dayStart, addDays, nextMidnight, diffDays, month };
+/** The same for UTC days, for the daily shop rotation (00:00 UTC = 1:00 German winter time, 2:00 summer time). */
+const utc = {
+    day: (t) => new Date(t).toISOString().slice(0, 10),
+    dayStart: (d) => Date.parse(`${d}T00:00:00Z`),
+    nextMidnight: (t) => utc.dayStart(addDays(utc.day(t), 1))
+};
+
+module.exports = { ZONE, day, dayStart, addDays, nextMidnight, diffDays, month, utc };

@@ -683,7 +683,7 @@ async function main() {
         assert.deepStrictEqual((await h.request({ url: '/api/lux/me', token: alice })).body.cosmetics, cosmetics);
     });
 
-    await test('daily shop: rotation changes at German midnight, discount and countdown, limited window, bundles', async () => {
+    await test('daily shop: rotation changes at 00:00 UTC, discount and countdown, limited window, bundles', async () => {
         const T = require('../luxTime');
         const realNow = Date.now;
         let clock = T.dayStart('2027-01-03') + 10 * 3600 * 1000;
@@ -698,11 +698,11 @@ async function main() {
             await luxRouter.luxStore.load(true);
             const s = await h.request({ url: '/api/lux/shop', token: alice });
             assert.strictEqual(s.body.rotation.items.length, 2);
-            assert.strictEqual(s.body.rotation.until, T.dayStart('2027-01-04'));
+            assert.strictEqual(s.body.rotation.until, Date.parse('2027-01-04T00:00:00Z'));
             const inRot = s.body.rotation.items[0];
             const outRot = pool.find((i) => !s.body.rotation.items.includes(i));
             assert.ok(!(outRot in s.body.prices), 'pool item not in today\'s rotation is not for sale');
-            assert.strictEqual(s.body.offers[inRot].until, T.dayStart('2027-01-04'));
+            assert.strictEqual(s.body.offers[inRot].until, Date.parse('2027-01-04T00:00:00Z'));
             assert.ok(s.body.offers[inRot].price < s.body.offers[inRot].base, 'rotation discount');
             const v1 = (await h.request({ method: 'POST', url: '/api/lux/live', token: alice, body: { uuids: [ALICE] } })).body.shop;
             // Firework aura 2026: limited for one week from 02.01.2027.
@@ -710,11 +710,17 @@ async function main() {
             assert.ok(s.body.bundles.some((b) => b.slug === 'limited-2026' && b.price < b.original));
             const outBuy = await h.request({ method: 'POST', url: '/api/lux/shop/buy', token: alice, body: { item: outRot } });
             assert.strictEqual(outBuy.status, 404);
-            // Midnight: new rotation, /live shows a new shop version so the open shop reloads.
+            // German midnight (23:00 UTC): still the same daily shop.
             clock = T.dayStart('2027-01-04') + 1000;
             await luxRouter.luxStore.load(true);
+            const same = await h.request({ url: '/api/lux/shop', token: alice });
+            assert.strictEqual(same.body.rotation.day, '2027-01-03');
+            assert.deepStrictEqual(same.body.rotation.items, s.body.rotation.items);
+            // 00:00 UTC: new rotation, /live shows a new shop version so the open shop reloads.
+            clock = Date.parse('2027-01-04T00:00:01Z');
+            await luxRouter.luxStore.load(true);
             const v2 = (await h.request({ method: 'POST', url: '/api/lux/live', token: alice, body: { uuids: [ALICE] } })).body.shop;
-            assert.ok(v2 > v1, 'shop version changes at midnight');
+            assert.ok(v2 > v1, 'shop version changes at 00:00 UTC');
             const s2 = await h.request({ url: '/api/lux/shop', token: alice });
             assert.strictEqual(s2.body.rotation.day, '2027-01-04');
             // Buy the bundle: wings + shield only exist in it.

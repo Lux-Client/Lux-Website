@@ -111,7 +111,7 @@ const OVERLAY_INFO = {
   2: 'Full-width bar at the bottom, the right text keeps changing.',
   3: 'Golden pill that shows you are a Lux Partner.',
   4: 'Endless ticker along the bottom edge.',
-  5: 'Card that cycles through 4 messages with a progress bar.',
+  5: 'Card that cycles through 4 messages with a progress bar. Always the same size, long texts get smaller.',
   6: 'Pops in for 15 seconds every 2 minutes (faster here in the preview).',
   7: 'Floating download card with the website and your code.',
   8: 'Tiny tag with only your code, for a clean layout.',

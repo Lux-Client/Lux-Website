@@ -515,8 +515,12 @@ function overlayHtml(n, cfg) {
             <script>const L2=${js([cfg.sub || 'lux.pluginhub.de', 'Download: lux.pluginhub.de', `Unterstütze ${cfg.name}`])};let j=0;const r2=document.getElementById('r2');setInterval(()=>{j=(j+1)%L2.length;r2.classList.remove('in');void r2.offsetWidth;r2.textContent=L2[j];r2.classList.add('in')},5000);</script>`,
         3: `<div class="badge fixed" style="${pos}">${sparks(10)}<i class="shine"></i>${logo()}<div><div class="big">LUX PARTNER</div><div class="small">${name}</div></div></div>`,
         4: `<div class="ticker"><i class="line"></i><div class="track">${Array(6).fill(`<span>${logo('xs')}${text} — Creator-Code <b class="flow">${code}</b> — ${sub || 'Download: lux.pluginhub.de'}</span>`).join('')}</div></div>`,
-        5: `<div class="card glow fixed rot" style="${pos}">${sparks()}<i class="shine"></i>${logo()}<div><div class="big flow in" id="t">${text}</div><div class="prog"><i id="p"></i></div></div></div>
-            <script>const L=${rotating};let i=0;const t=document.getElementById('t');setInterval(()=>{t.classList.remove('in');void t.offsetWidth;i=(i+1)%L.length;t.textContent=L[i];t.classList.add('in')},6000);</script>`,
+        5: `<div class="card glow fixed rot" style="${pos}">${sparks()}<i class="shine"></i>${logo()}<div class="rotbox"><div class="rottext"><div class="big flow in" id="t">${text}</div></div><div class="prog"><i id="p"></i></div></div></div>
+            <script>const L=${rotating};let i=0;const t=document.getElementById('t'),box=t.parentNode;
+            // The card never changes its size (streamers crop it in OBS), so the text has to fit into it: one line first, then two smaller ones.
+            function fit(){const ok=()=>t.scrollWidth<=box.clientWidth&&t.offsetHeight<=box.clientHeight;let s=34;t.style.whiteSpace='nowrap';t.style.fontSize=s+'px';while(!ok()&&s>22)t.style.fontSize=--s+'px';if(!ok()){t.style.whiteSpace='normal';while(!ok()&&s>10)t.style.fontSize=--s+'px'}}
+            fit();addEventListener('resize',fit);
+            setInterval(()=>{t.classList.remove('in');void t.offsetWidth;i=(i+1)%L.length;t.textContent=L[i];fit();t.classList.add('in')},6000);</script>`,
         6: `<div class="card glow fixed pop${cfg.preview ? ' quick' : ''}" style="${pos}">${sparks()}<i class="shine"></i>${logo()}<div><div class="small">Unterstütze ${name}</div><div class="big flow">Code: ${code}</div></div></div>`,
         7: `<div class="card glow fixed dl float" style="${pos}">${sparks()}<i class="shine"></i>${logo('lg')}<div><div class="big flow">${text}</div><div class="small">Download kostenlos</div><div class="url">lux.pluginhub.de</div><div class="small">Code <b>${code}</b> im Shop</div></div></div>`,
         8: `<div class="mini fixed" style="${pos}"><i class="dot"></i>${logo('xs')}<b class="flow">${code}</b></div>`
@@ -549,6 +553,7 @@ html,body{margin:0;background:transparent;overflow:hidden;font-family:'Segoe UI'
 .badge .sparks i{background:#fff;box-shadow:0 0 8px #fff}
 .ticker{position:fixed;left:0;right:0;bottom:0;height:58px;overflow:hidden;background:rgba(12,12,18,.88)}
 .track{display:flex;white-space:nowrap;animation:scroll 40s linear infinite}.track>span{display:inline-flex;align-items:center;gap:14px;font-size:24px;padding:12px 40px}
+.rot{box-sizing:border-box;width:540px;max-width:calc(100vw - 80px)}.rotbox{flex:1;min-width:0}.rottext{height:48px;display:flex;align-items:center;overflow:hidden}.rottext .big{width:100%;line-height:1.15;overflow-wrap:anywhere}
 .prog{margin-top:8px;height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}.prog i{display:block;height:100%;width:100%;background:linear-gradient(90deg,${cfg.color},${cfg.accent});transform-origin:left;animation:prog 6s linear infinite}
 .pop{animation:pop 120s infinite,spin 4s linear infinite}.pop.quick{animation:pop 12s infinite,spin 4s linear infinite}
 .float{animation:in .8s cubic-bezier(.2,1.4,.4,1),spin 4s linear infinite,halo 3s ease-in-out infinite,float 5s ease-in-out infinite}

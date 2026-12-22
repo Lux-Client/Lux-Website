@@ -79,6 +79,15 @@ async function createLuxTables(connection) {
 
     // When a shop item first showed up (for the "NEW" badge in the mod). 0 = was already there
     // before this table existed (no badge).
+    // Items a player wants (kept after buying; the mod hides what is already owned)
+    await connection.query(`
+        CREATE TABLE IF NOT EXISTS lux_wishlist (
+            uuid VARCHAR(32) NOT NULL,
+            item VARCHAR(48) NOT NULL,
+            added_at BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (uuid, item)
+        )
+    `);
     await connection.query(`
         CREATE TABLE IF NOT EXISTS lux_item_added (
             item VARCHAR(48) PRIMARY KEY,

@@ -407,7 +407,10 @@ async function main() {
         assert.ok(p.body.friendsSince > 0);
         assert.ok(p.body.messages >= 2);
         const stranger = await api(dave, 'GET', `/friends/profile/${BOB}`);
-        assert.strictEqual(stranger.status, 403);
+        assert.strictEqual(stranger.status, 200, 'the public card is for everybody');
+        for (const k of ['activity', 'online', 'status', 'lastSeen', 'friendsSince', 'friendCount', 'mutualFriends', 'messages', 'muted']) {
+            assert.ok(!(k in stranger.body), `${k} only for friends`);
+        }
     });
 
     await test('friend cap on both sides', async () => {

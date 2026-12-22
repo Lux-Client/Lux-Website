@@ -634,6 +634,26 @@ async function main() {
         }
     });
 
+    await test('wishlist: add, remove, unknown and owned items; new slots are kept in the profile', async () => {
+        const post = (item, on) => h.request({ method: 'POST', url: '/api/lux/shop/wish', token: alice, body: { item, on } });
+        assert.strictEqual((await h.request({ method: 'POST', url: '/api/lux/shop/wish', body: { item: 'cosmetic:profile_lux', on: true } })).status, 401);
+        assert.strictEqual((await post('cosmetic:does_not_exist', true)).status, 404);
+        assert.deepStrictEqual((await post('cosmetic:profile_lux', true)).body.wishlist, ['cosmetic:profile_lux']);
+        assert.strictEqual((await post('cosmetic:profile_lux', true)).body.wishlist.length, 1, 'only once');
+        assert.deepStrictEqual((await h.request({ url: '/api/lux/shop', token: alice })).body.wishlist, ['cosmetic:profile_lux']);
+        assert.deepStrictEqual((await post('cosmetic:profile_lux', false)).body.wishlist, []);
+        const me = (await h.request({ url: '/api/lux/me', token: alice })).body.uuid;
+        const items = { hit_effect: 'hit_lux', kill_effect: 'kill_phoenix', profile: 'profile_aurora' };
+        for (const id of Object.values(items)) {
+            await h.pool.query("INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, 0, 'admin', 0) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid", [me, `cosmetic:${id}`]);
+        }
+        assert.strictEqual((await post('cosmetic:hit_lux', true)).status, 400, 'already owned');
+        const cosmetics = Object.fromEntries(Object.entries(items).map(([slot, id]) => [slot, { id }]));
+        const put = await h.request({ method: 'PUT', url: '/api/lux/me/profile', token: alice, body: { cosmetics } });
+        assert.strictEqual(put.status, 200, JSON.stringify(put.body));
+        assert.deepStrictEqual((await h.request({ url: '/api/lux/me', token: alice })).body.cosmetics, cosmetics);
+    });
+
     await test('daily shop: rotation changes at German midnight, discount and countdown, limited window, bundles', async () => {
         const T = require('../luxTime');
         const realNow = Date.now;

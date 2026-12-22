@@ -37,7 +37,8 @@ const MAX_CAPES_PER_USER = 20;
 const MAX_PENDING_PER_USER = 5;
 const PAGE_SIZE = 36;
 const CAPE_STYLES = 7; // built-in animated patterns 0..6 in the mod
-const COSMETIC_SLOTS = ['head', 'bandana', 'ears', 'face', 'neck', 'shoulder', 'head_pet', 'companion', 'trail', 'back', 'wings',
+const COSMETIC_SLOTS = ['head', 'bandana', 'ears', 'face', 'neck', 'shoulder', 'head_pet', 'companion', 'trail', 'hit_effect',
+    'kill_effect', 'profile', 'back', 'wings',
     'tail', 'aura', 'ring', 'shield'];
 /** Custom second line under the name. */
 const LINE_MAX = 32;
@@ -996,8 +997,37 @@ function createLuxRouter(options = {}) {
             credits: Number(p.credits || 0) + Number(p.bound_credits || 0), bound: Number(p.bound_credits || 0),
             version: Math.max(prices.version, await store.version()), owned: [...owned],
             freeShop: Boolean(p.free_shop_at), ...stats, ...extras,
+            wishlist: await wishlist(p.uuid),
             creatorCode: active ? { code: active.code, creator: active.name, expiresAt: Number(active.expires_at) } : null
         });
+    }));
+
+    // ------------------------------------------------------------------ wishlist
+    const MAX_WISHES = 100;
+
+    async function wishlist(uuid) {
+        const [rows] = await pool.query('SELECT item FROM lux_wishlist WHERE uuid = ? ORDER BY added_at, item', [uuid]);
+        return rows.map((r) => r.item);
+    }
+
+    // The mod tells the player when something on this list is reduced in the daily shop.
+    router.post('/shop/wish', writeLimiter, wrap(async (req, res) => {
+        const p = await requireMod(req);
+        const item = String((req.body && req.body.item) || '');
+        const on = Boolean(req.body && req.body.on);
+        await loadPrices();
+        if (!on) {
+            await pool.query('DELETE FROM lux_wishlist WHERE uuid = ? AND item = ?', [p.uuid, item]);
+        } else {
+            if (!shop.ITEM_RE.test(item) || shop.value(item) === null) throw new HttpError(404, 'This item does not exist.');
+            if (owns(await ownedSet(p.uuid), item)) throw new HttpError(400, 'You already own this.');
+            if ((await wishlist(p.uuid)).length >= MAX_WISHES) throw new HttpError(400, `Your wishlist is full (${MAX_WISHES} items).`);
+            await pool.query(
+                'INSERT INTO lux_wishlist (uuid, item, added_at) VALUES (?, ?, ?) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid',
+                [p.uuid, item, now()]
+            );
+        }
+        res.json({ ok: true, wishlist: await wishlist(p.uuid) });
     }));
 
     async function logCredits(uuid, delta, balance, reason, actor) {

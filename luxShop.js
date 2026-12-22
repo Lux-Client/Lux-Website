@@ -164,6 +164,21 @@ const PRICES = {
     'cosmetic:trail_cherry': 2000, 'cosmetic:trail_magic': 2500, 'cosmetic:trail_lux': 3000,
     'cosmetic:trail_diamonds': 3000, 'cosmetic:trail_gold': 2500, 'cosmetic:trail_emeralds': 3000,
     'cosmetic:trail_flowers': 2000, 'cosmetic:trail_cookies': 1500, 'cosmetic:trail_tnt': 3500,
+    // hit effects (particles on whoever you hit), Lux Client 1.43.18
+    'cosmetic:hit_sparks': 1000, 'cosmetic:hit_stars': 1500, 'cosmetic:hit_hearts': 1200,
+    'cosmetic:hit_notes': 1200, 'cosmetic:hit_flames': 1800, 'cosmetic:hit_ice': 1800,
+    'cosmetic:hit_ender': 2000, 'cosmetic:hit_cherry': 1800, 'cosmetic:hit_ruby': 2200,
+    'cosmetic:hit_diamond': 2500, 'cosmetic:hit_rainbow': 2500, 'cosmetic:hit_lux': 3000,
+    // kill effects (when the target dies)
+    'cosmetic:kill_hearts': 2000, 'cosmetic:kill_confetti': 2000, 'cosmetic:kill_souls': 2500,
+    'cosmetic:kill_coins': 2500, 'cosmetic:kill_tornado': 3000, 'cosmetic:kill_ice': 3000,
+    'cosmetic:kill_firework': 3500, 'cosmetic:kill_rainbow': 3500, 'cosmetic:kill_lightning': 4000,
+    'cosmetic:kill_phoenix': 4500, 'cosmetic:kill_blackhole': 5000, 'cosmetic:kill_lux': 5000,
+    // animated backgrounds of the profile card (key U)
+    'cosmetic:profile_snow': 2000, 'cosmetic:profile_stars': 2500, 'cosmetic:profile_matrix': 2500,
+    'cosmetic:profile_cherry': 3000, 'cosmetic:profile_ocean': 3000, 'cosmetic:profile_fireflies': 3000,
+    'cosmetic:profile_aurora': 3500, 'cosmetic:profile_lava': 3500, 'cosmetic:profile_storm': 4000,
+    'cosmetic:profile_synth': 4000, 'cosmetic:profile_galaxy': 4500, 'cosmetic:profile_lux': 5000,
     // Limited Edition 2026 (sold only in its sale window, see lux_item_windows)
     'cosmetic:aura_firework_2026': 4000,
     // partner cosmetics: for sale to everybody, the partner gets them for free (luxCreators)

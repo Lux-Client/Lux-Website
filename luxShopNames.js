@@ -1,5 +1,149 @@
 /* Generated from the Lux Client mod catalog (scratchpad gen_names.py) - names and categories for the admin panel. */
 module.exports = {
+    "cosmetic:hit_sparks": {
+        "name": "Spark hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_stars": {
+        "name": "Star hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_hearts": {
+        "name": "Heart hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_notes": {
+        "name": "Note hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_flames": {
+        "name": "Flame hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_ice": {
+        "name": "Frost hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_ender": {
+        "name": "Ender hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_cherry": {
+        "name": "Cherry blossom hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_ruby": {
+        "name": "Ruby hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_diamond": {
+        "name": "Diamond hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_rainbow": {
+        "name": "Rainbow hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:hit_lux": {
+        "name": "Lux hit",
+        "category": "Hit effects"
+    },
+    "cosmetic:kill_hearts": {
+        "name": "Big heart",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_confetti": {
+        "name": "Confetti rain",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_souls": {
+        "name": "Rising souls",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_coins": {
+        "name": "Coin fountain",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_tornado": {
+        "name": "Tornado",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_ice": {
+        "name": "Ice explosion",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_firework": {
+        "name": "Fireworks",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_rainbow": {
+        "name": "Rainbow bridge",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_lightning": {
+        "name": "Lightning strike",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_phoenix": {
+        "name": "Phoenix",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_blackhole": {
+        "name": "Black hole",
+        "category": "Kill effects"
+    },
+    "cosmetic:kill_lux": {
+        "name": "Lux vortex",
+        "category": "Kill effects"
+    },
+    "cosmetic:profile_snow": {
+        "name": "Winter night",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_stars": {
+        "name": "Star flight",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_matrix": {
+        "name": "Data rain",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_cherry": {
+        "name": "Cherry blossoms",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_ocean": {
+        "name": "Underwater",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_fireflies": {
+        "name": "Firefly forest",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_aurora": {
+        "name": "Northern lights",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_lava": {
+        "name": "Lava flow",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_storm": {
+        "name": "Thunderstorm",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_synth": {
+        "name": "Neon sun",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_galaxy": {
+        "name": "Galaxy",
+        "category": "Profile backgrounds"
+    },
+    "cosmetic:profile_lux": {
+        "name": "Lux gold",
+        "category": "Profile backgrounds"
+    },
     "cosmetic:trail_sparks": {
         "name": "Spark trail",
         "category": "Trails"

@@ -814,6 +814,7 @@ function attachFriends(router, ctx) {
 
     // Profile card in the mod (look at a Lux player + key): public stats and the friendship state.
     // The streak only shows while it is running and when the player did not hide it from the leaderboard.
+    // For friends (and oneself) the answer also has activity, friendsSince, messages ... (friendDetails).
     router.get('/friends/profile/:uuid', limiter(60), wrap(async (req, res) => {
         const me = await requireMod(req);
         const uuid = String(req.params.uuid || '').replace(/-/g, '').toLowerCase();
@@ -841,13 +842,13 @@ function attachFriends(router, ctx) {
             uuid,
             name: p.name,
             partner: Boolean(p.partner),
-            online: Number(p.last_seen) >= now() - ONLINE_MS,
             since: Number(p.created_at) || null,
             playtimeMs: Number(p.playtime_ms) || 0,
             streak: p.lb_hidden ? null : (running ? Number(p.daily_streak) || 0 : 0),
             bestStreak: p.lb_hidden ? null : Number(p.daily_best) || 0,
             cosmetics: Number(own ? own.n : 0),
-            friend
+            friend,
+            ...(friend === 'self' || friend === 'friend' ? await friendDetails(me, uuid) : {})
         });
     }));
 
@@ -1324,10 +1325,8 @@ function attachFriends(router, ctx) {
 
     // ------------------------------------------------------------------ profile
 
-    router.get('/friends/profile/:uuid', wrap(async (req, res) => {
-        const me = await requireSocial(req);
-        const other = target(req);
-        if (other !== me.uuid && !(await areFriends(me.uuid, other))) throw new HttpError(403, 'Only for friends.');
+    /** What only friends see in GET /friends/profile/:uuid (launcher and friends menu of the mod). */
+    async function friendDetails(me, other) {
         const [rows] = await pool.query('SELECT uuid, name, last_seen, created_at FROM lux_players WHERE uuid = ?', [other]);
         if (!rows[0]) throw new HttpError(404, 'Unknown player.');
         const [a, b] = pair(me.uuid, other);
@@ -1342,7 +1341,7 @@ function attachFriends(router, ctx) {
             [me.uuid, other, other, me.uuid]
         );
         const p = await online(other);
-        res.json({
+        return {
             uuid: rows[0].uuid,
             name: rows[0].name,
             online: !!p,
@@ -1355,8 +1354,8 @@ function attachFriends(router, ctx) {
             mutualFriends: mutual,
             messages: Number(count ? count.n : 0),
             muted: mutes.length > 0,
-        });
-    }));
+        };
+    }
 
     router.post('/friends/invite/:uuid', messageLimiter, wrap(async (req, res) => {
         const { me, other } = await requireChat(req);

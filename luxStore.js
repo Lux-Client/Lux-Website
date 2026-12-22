@@ -92,17 +92,17 @@ async function createStoreTables(connection) {
             JSON.stringify(['cosmetic:aura_firework_2026', 'cosmetic:firework_wings_2026', 'cosmetic:shield_firework_2026']),
             start, end, 1, 1]
     );
-    // Partner bundle: the partner's shield, trail and kill effect together, with the usual bundle discount
+    // Partner bundle: all cosmetics of the partner together, with the usual bundle discount
+    const partnerItems = ['shield', 'trail', 'kill', 'hit'].map((kind) => `cosmetic:${kind}_partner_op`);
     await connection.query(
         `INSERT INTO lux_bundles (slug, name, items, discount, starts_at, ends_at, limited, active, created_at, updated_at)
          VALUES (?, ?, ?, 20, NULL, NULL, FALSE, TRUE, ?, ?) ON CONFLICT (slug) DO NOTHING RETURNING id`,
-        ['partner-itzleobtw', 'ItzLeoBTW Bundle', JSON.stringify(['cosmetic:shield_partner_op', 'cosmetic:trail_partner_op', 'cosmetic:kill_partner_op']), 1, 1]
+        ['partner-itzleobtw', 'ItzLeoBTW Bundle', JSON.stringify(partnerItems), 1, 1]
     );
-    // The kill effect came later: add it to an existing bundle, unless an admin has changed its items
+    // Kill and hit effect came later: add them to an existing bundle, unless an admin has changed its items
     await connection.query(
-        "UPDATE lux_bundles SET items = ?, updated_at = ? WHERE slug = 'partner-itzleobtw' AND items = ?",
-        [JSON.stringify(['cosmetic:shield_partner_op', 'cosmetic:trail_partner_op', 'cosmetic:kill_partner_op']), Date.now(),
-            JSON.stringify(['cosmetic:shield_partner_op', 'cosmetic:trail_partner_op'])]
+        "UPDATE lux_bundles SET items = ?, updated_at = ? WHERE slug = 'partner-itzleobtw' AND items IN (?, ?)",
+        [JSON.stringify(partnerItems), Date.now(), JSON.stringify(partnerItems.slice(0, 2)), JSON.stringify(partnerItems.slice(0, 3))]
     );
 }
 

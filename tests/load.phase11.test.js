@@ -45,7 +45,7 @@ async function main() {
 
     console.log(`\nLast: ${DEVICES} Geraete x ${INSTANCES_PER_DEVICE} Instanzen x ${FILES_PER_INSTANCE} Dateien`);
 
-    const { signAccessToken } = require('../middleware/deviceAuth');
+    const { signAccessToken } = require('../server/middleware/deviceAuth');
 
     const tokens = [];
     for (let i = 0; i < DEVICES; i += 1) {
@@ -182,7 +182,7 @@ async function main() {
 
     h.section('4) Buchhaltung stimmt nach der Last');
 
-    const { runReconcile } = require('../jobs/cloudGc');
+    const { runReconcile } = require('../server/jobs/cloudGc');
     const reconcile = await runReconcile({ dryRun: true });
     h.check('kein refcount ist verrutscht',
         !reconcile.mismatches || reconcile.mismatches === 0, reconcile);

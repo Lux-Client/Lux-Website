@@ -7,8 +7,8 @@ const http = require('http');
 const express = require('express');
 const session = require('express-session');
 
-const createAdminAuth = require('../middleware/adminAuth');
-const { passwordMatches, readPassword } = require('../middleware/adminAuth');
+const createAdminAuth = require('../server/middleware/adminAuth');
+const { passwordMatches, readPassword } = require('../server/middleware/adminAuth');
 
 const PASSWORD = 'correct-horse-battery-staple';
 let failures = 0;

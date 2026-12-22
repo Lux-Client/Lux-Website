@@ -24,7 +24,7 @@ async function main() {
     let luxRouter;
     await h.start({
         mount: (app) => {
-            const createLuxRouter = require(path.join(__dirname, '..', 'routes', 'luxCosmetics.js'));
+            const createLuxRouter = require(path.join(__dirname, '..', 'server', 'routes', 'luxCosmetics.js'));
             const lookupName = async (name) => (name.toLowerCase() === 'winner' ? { uuid: WINNER, name: 'Winner' } : null);
             const fetchSkin = async (name) => (name.toLowerCase() === 'alice' ? { png: skinPng, slim: true, name: 'Alice' } : null);
             luxRouter = createLuxRouter({ hasJoined, lookupName, fetchSkin, imageDir: path.join(h.storageRoot, 'lux-capes') });
@@ -32,7 +32,7 @@ async function main() {
         }
     });
     const conn = await h.pool.getConnection();
-    await require(path.join(__dirname, '..', 'db_init_lux.js')).createLuxTables(conn);
+    await require(path.join(__dirname, '..', 'server', 'database', 'db_init_lux.js')).createLuxTables(conn);
     conn.release();
 
     let failures = 0;
@@ -529,7 +529,7 @@ async function main() {
             await luxRouter.flushPlaytime();
             const a = await row(ALICE);
             assert.strictEqual(Number(a.playtime_ms) - Number(before.playtime_ms), 20000);
-            assert.strictEqual(a.day_play_date, require('../luxTime').day(clock));
+            assert.strictEqual(a.day_play_date, require('../server/lux/luxTime').day(clock));
             assert.ok(Number(a.day_play_ms) >= 20000);
             assert.strictEqual(a.free_shop_at, null);
             await h.pool.query('UPDATE lux_players SET playtime_ms = ? WHERE uuid = ?', [40 * 24 * 3600 * 1000, ALICE]);
@@ -545,7 +545,7 @@ async function main() {
     });
 
     await test('daily rewards: plan, playtime needed, one claim per day, bound coins, streak, specials, leaderboard', async () => {
-        const T = require('../luxTime');
+        const T = require('../server/lux/luxTime');
         const realNow = Date.now;
         let clock = T.dayStart('2027-03-10') + 12 * 3600 * 1000;
         Date.now = () => clock;
@@ -619,9 +619,9 @@ async function main() {
         }
     });
 
-    const shopItems = require('../luxShop');
+    const shopItems = require('../server/lux/luxShop');
     await test('daily shop: unreleased items stay hidden, "Save today" keeps the new discount', async () => {
-        const T = require('../luxTime');
+        const T = require('../server/lux/luxTime');
         const realNow = Date.now;
         let clock = T.dayStart('2026-12-28') + 10 * 3600 * 1000;
         Date.now = () => clock;
@@ -684,7 +684,7 @@ async function main() {
     });
 
     await test('daily shop: rotation changes at 00:00 UTC, discount and countdown, limited window, bundles', async () => {
-        const T = require('../luxTime');
+        const T = require('../server/lux/luxTime');
         const realNow = Date.now;
         let clock = T.dayStart('2027-01-03') + 10 * 3600 * 1000;
         Date.now = () => clock;

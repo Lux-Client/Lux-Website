@@ -31,7 +31,7 @@ function exportBody(extra = {}) {
 
 async function main() {
     await h.start({
-        mount: (app) => require(path.join(__dirname, '..', 'codes_system.js'))(app, 'test-admin-password', h.pool)
+        mount: (app) => require(path.join(__dirname, '..', 'server', 'codes', 'codes_system.js'))(app, 'test-admin-password', h.pool)
     });
     await h.pool.query(`
         CREATE TABLE IF NOT EXISTS modpack_codes (

@@ -97,12 +97,12 @@ const PgSession = require('connect-pg-simple')(session);
 const passport = require('passport');
 // dotenv already required at top
 
-const pool = require('./database');
-const emailService = require('./email');
+const pool = require('./server/database/database');
+const emailService = require('./server/services/email');
 const http = require('http');
 const { Server } = require("socket.io");
-const codesSystem = require('./codes_system');
-require('./passport-setup'); // Ensure passport is configured
+const codesSystem = require('./server/codes/codes_system');
+require('./server/services/passport-setup'); // Ensure passport is configured
 
 console.log('[Main] ========== GOOGLE OAUTH CONFIG ==========');
 console.log('[Main] ID:', process.env.GOOGLE_CLIENT_ID ? 'Set' : 'MISSING');
@@ -126,7 +126,7 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3001;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-const createAdminAuth = require('./middleware/adminAuth');
+const createAdminAuth = require('./server/middleware/adminAuth');
 
 if (!ADMIN_PASSWORD) {
     console.error('[CRITICAL] ADMIN_PASSWORD environment variable is NOT SET. Server will not start for security reasons.');
@@ -254,14 +254,14 @@ app.use((req, res, next) => {
 });
 
 // Error rate per area for the admin panel (see monitoring.js).
-const modNotify = require('./modNotify');
-const { mergeOnline } = require('./onlineStats');
-const monitoring = require('./monitoring');
+const modNotify = require('./server/services/modNotify');
+const { mergeOnline } = require('./server/services/onlineStats');
+const monitoring = require('./server/services/monitoring');
 monitoring.start();
 app.use(monitoring.middleware());
 
 // Email + password sign-up and login, 2FA, passkeys, password reset (see routes/accountAuth.js).
-const accountAuth = require('./routes/accountAuth')({ pool, email: emailService });
+const accountAuth = require('./server/routes/accountAuth')({ pool, email: emailService });
 app.use(accountAuth);
 
 app.post('/api/admin/maintenance/auth', adminAuth.adminAuthLimiter, (req, res) => {
@@ -578,7 +578,7 @@ function emitLiveStats() {
 }
 
 // Type-checked, size-capped uploads (see middleware/siteUpload.js).
-const upload = require('./middleware/siteUpload')(UPLOAD_DIR);
+const upload = require('./server/middleware/siteUpload')(UPLOAD_DIR);
 
 // `returnTo` is attacker-controlled (it's a query param anyone can set on a link) and must
 // never be allowed to point off-site — otherwise the real Google OAuth flow (or a bare
@@ -1323,7 +1323,7 @@ app.delete('/api/user/delete', ensureAuthenticated, async (req, res) => {
         // blob_refs, and a cascade does not decrement blobs.refcount -- the blobs would stay
         // referenced forever and never be collected.
         try {
-            const { purgeEverything } = require('./cloudAccount');
+            const { purgeEverything } = require('./server/cloud/cloudAccount');
             const purged = await purgeEverything(userId);
             console.log(`[Lux] Cloud data purged before account deletion for user ${userId}:`, purged);
         } catch (cloudErr) {
@@ -1850,7 +1850,7 @@ app.get('/api/releases', async (req, res) => {
 });
 
 // Lux Client mod jars (public releases of Lux-Client/Lux-Mod-Releases) for the download picker.
-app.get('/api/lux-mod/downloads', require('./luxModDownloads').createLuxModDownloadsHandler());
+app.get('/api/lux-mod/downloads', require('./server/lux/luxModDownloads').createLuxModDownloadsHandler());
 
 // Lux Cloud can be switched off entirely. A missing or weak signing secret disables it
 // as well -- it must never take the rest of the site down with it, because the
@@ -1871,7 +1871,7 @@ if (LUXCLOUD_SWITCHED_OFF) {
 }
 
 // Lux Client mod: capes, name styles and the cape marketplace (with admin review).
-const luxRouter = require('./routes/luxCosmetics')({ imageDir: path.join(DATA_DIR, 'lux-capes') });
+const luxRouter = require('./server/routes/luxCosmetics')({ imageDir: path.join(DATA_DIR, 'lux-capes') });
 app.use('/api/lux', luxRouter);
 luxOnlineClients = () => luxRouter.luxFriends.onlineClients();
 // Host World relay: Minecraft port for <name>.host.pluginhub.de (Coolify must publish this port).
@@ -1885,13 +1885,13 @@ app.get('/api/cloud/status', (req, res) => {
 });
 
 if (LUXCLOUD_ACTIVE) {
-    app.use('/', require('./routes/deviceAuth'));
-    app.use('/', require('./routes/devicePairing'));
-    app.use('/api/cloud', require('./routes/cloud'));
-    app.use('/api/cloud', require('./routes/cloudBlobs'));
-    app.use('/api/cloud', require('./routes/cloudSync'));
-    app.use('/api/cloud', require('./routes/cloudShare'));
-    app.use('/api/admin/cloud', require('./routes/adminCloud'));
+    app.use('/', require('./server/routes/deviceAuth'));
+    app.use('/', require('./server/routes/devicePairing'));
+    app.use('/api/cloud', require('./server/routes/cloud'));
+    app.use('/api/cloud', require('./server/routes/cloudBlobs'));
+    app.use('/api/cloud', require('./server/routes/cloudSync'));
+    app.use('/api/cloud', require('./server/routes/cloudShare'));
+    app.use('/api/admin/cloud', require('./server/routes/adminCloud'));
 } else {
     app.use(['/api/cloud', '/auth/device', '/api/auth/device'], (req, res) => {
         res.status(503).json({
@@ -1968,6 +1968,9 @@ const uploadStaticOptions = {
     }
 };
 
+const adopted = require('./server/storage/legacyUploads').adoptLegacyUploads(legacyUploadPath, uploadPath);
+if (adopted) console.log(`[Static] Copied ${adopted} old upload(s) from the repo into ${uploadPath}`);
+
 app.use('/uploads', express.static(uploadPath, uploadStaticOptions));
 
 if (legacyUploadPath !== uploadPath) {
@@ -2003,7 +2006,7 @@ app.post('/api/analytics', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword
     });
 });
 
-const { createTables } = require('./db_init');
+const { createTables } = require('./server/database/db_init');
 
 // --- TEMPORARY MIGRATION SCRIPT ---
 pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS is_private BOOLEAN DEFAULT FALSE;')
@@ -2125,19 +2128,19 @@ server.listen(PORT, async () => {
         console.error('[Database] Critical error during auto-init:', err.message);
     }
 
-    const { prunePairingCodes } = require('./routes/devicePairing');
+    const { prunePairingCodes } = require('./server/routes/devicePairing');
     prunePairingCodes();
     setInterval(prunePairingCodes, 60 * 60 * 1000).unref();
 
-    const { pruneDeviceAuthCodes } = require('./db_init_cloud');
+    const { pruneDeviceAuthCodes } = require('./server/database/db_init_cloud');
     pruneDeviceAuthCodes();
     setInterval(pruneDeviceAuthCodes, 60 * 60 * 1000).unref();
 
     try {
         if (LUXCLOUD_ACTIVE) {
-            require('./jobs/cloudGc').startCloudJobs();
-            require('./jobs/cloudRetention').startRetentionJob();
-            require('./jobs/cloudExpiry').startExpiryJob();
+            require('./server/jobs/cloudGc').startCloudJobs();
+            require('./server/jobs/cloudRetention').startRetentionJob();
+            require('./server/jobs/cloudExpiry').startExpiryJob();
         } else {
             console.log('[LuxCloud] Cloud jobs not started because Lux Cloud is off.');
         }

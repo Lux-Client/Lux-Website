@@ -43,7 +43,7 @@ function fileEntry(path, buffer) {
 async function main() {
     await h.start();
 
-    const { selectRevisionsToDrop, degradeWorlds, pruneRevisions, purgeTrash } = require('../jobs/cloudRetention');
+    const { selectRevisionsToDrop, degradeWorlds, pruneRevisions, purgeTrash } = require('../server/jobs/cloudRetention');
 
     const userId = await h.createUser({ googleId: 'g-p6', username: 'beatv' });
     const session = { id: userId, username: 'beatv', role: 'user', banned: false };

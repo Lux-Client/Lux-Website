@@ -1,4 +1,4 @@
-const { validRelPath, validateManifest, MANIFEST_VERSION } = require('../routes/manifestSchema');
+const { validRelPath, validateManifest, MANIFEST_VERSION } = require('../server/routes/manifestSchema');
 
 let passed = 0;
 let failed = 0;

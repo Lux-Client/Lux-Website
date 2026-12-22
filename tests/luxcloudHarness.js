@@ -52,8 +52,8 @@ class Harness {
     constructor(options = {}) {
         this.storageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'luxcloud-test-'));
         this.db = bootEnv({ ...options, storageRoot: this.storageRoot });
-        require(path.join(SITE, 'storage')).resetStorage();
-        this.pool = require(path.join(SITE, 'database.js'));
+        require(path.join(SITE, 'server', 'storage')).resetStorage();
+        this.pool = require(path.join(SITE, 'server', 'database', 'database.js'));
         this.sessionUser = null;
         this.passed = 0;
         this.failed = 0;
@@ -96,9 +96,9 @@ class Harness {
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         `);
-        const { createCloudTables } = require(path.join(SITE, 'db_init_cloud.js'));
+        const { createCloudTables } = require(path.join(SITE, 'server', 'database', 'db_init_cloud.js'));
         await createCloudTables(connection);
-        await require(path.join(SITE, 'db_init_auth.js')).createAuthTables(connection);
+        await require(path.join(SITE, 'server', 'database', 'db_init_auth.js')).createAuthTables(connection);
         connection.release();
     }
 
@@ -124,13 +124,13 @@ class Harness {
             req.isAuthenticated = () => Boolean(this.sessionUser);
             next();
         });
-        app.use('/', require(path.join(SITE, 'routes', 'deviceAuth.js')));
-        app.use('/', require(path.join(SITE, 'routes', 'devicePairing.js')));
-        app.use('/api/cloud', require(path.join(SITE, 'routes', 'cloud.js')));
-        app.use('/api/cloud', require(path.join(SITE, 'routes', 'cloudBlobs.js')));
-        app.use('/api/cloud', require(path.join(SITE, 'routes', 'cloudSync.js')));
-        app.use('/api/cloud', require(path.join(SITE, 'routes', 'cloudShare.js')));
-        app.use('/api/admin/cloud', require(path.join(SITE, 'routes', 'adminCloud.js')));
+        app.use('/', require(path.join(SITE, 'server', 'routes', 'deviceAuth.js')));
+        app.use('/', require(path.join(SITE, 'server', 'routes', 'devicePairing.js')));
+        app.use('/api/cloud', require(path.join(SITE, 'server', 'routes', 'cloud.js')));
+        app.use('/api/cloud', require(path.join(SITE, 'server', 'routes', 'cloudBlobs.js')));
+        app.use('/api/cloud', require(path.join(SITE, 'server', 'routes', 'cloudSync.js')));
+        app.use('/api/cloud', require(path.join(SITE, 'server', 'routes', 'cloudShare.js')));
+        app.use('/api/admin/cloud', require(path.join(SITE, 'server', 'routes', 'adminCloud.js')));
         if (typeof options.mount === 'function') options.mount(app);
 
         this.server = app.listen(0);

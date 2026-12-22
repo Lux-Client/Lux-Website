@@ -35,6 +35,45 @@ Lux Client is a cutting-edge Minecraft launcher and platform. Its Website is the
 
 ---
 
+## Where is what?
+
+| I want to change... | Look here |
+| --- | --- |
+| Text or look of a page | `client/src/pages/` (one file per page) |
+| **Imprint (Impressum)** | `client/src/pages/Imprint.jsx` |
+| Privacy policy (Datenschutz) | `client/src/pages/Privacy.jsx` |
+| Start page | `client/src/pages/LandingPage.jsx`, its sections are in `client/src/components/` |
+| Menu at the top / footer | `client/src/components/Navbar.jsx` / `Footer.jsx` |
+| Docs texts | `client/src/content/docs.js` |
+| Which address opens which page | `client/src/App.jsx` |
+| Admin panel | `client/src/components/admin/views/` (one file per tab) |
+| Shop prices | `server/lux/luxShop.js` |
+| E-mail texts | `server/services/email.js` |
+| Logo and launcher screenshots | `resources/` |
+
+```
+server.js            starts the server (site, extensions, news, admin API)
+client/              the website itself (React)
+server/
+  routes/            API addresses for accounts, Lux Client mod and cloud
+  lux/               Lux Client mod: shop, friends, daily rewards, creators, Host World
+  cloud/             Lux Cloud (saved instances)
+  codes/             modpack codes and their virus scan
+  services/          e-mail, Google login, error monitoring, Discord alerts
+  database/          database connection and tables
+  middleware/        login checks and upload rules
+  storage/, jobs/    file storage and nightly clean-up jobs
+  auth/              passwords and encryption
+public/              install scripts for the launcher (install.sh, install.ps1)
+resources/           logo, screenshots
+dev/                 local test server with sample data (npm run dev)
+tests/               automatic tests
+```
+
+Uploads from users are **not** in this repo. They live on the server in `DATA_DIR/uploads`.
+
+---
+
 ## Getting Started as a Developer
 
 ### Prerequisites
@@ -47,7 +86,7 @@ Lux Client is a cutting-edge Minecraft launcher and platform. Its Website is the
 1. **Clone the repository:**
 
    ```bash
-   git clone https://github.com/Lux-Client/LLux-Website.git
+   git clone https://github.com/Lux-Client/Lux-Website.git
    cd Lux-Website
    ```
 
@@ -59,7 +98,7 @@ Lux Client is a cutting-edge Minecraft launcher and platform. Its Website is the
 
 3. **Set up your environment variables:**
 
-   - Copy `.env.example` to `.env` and add your secrets (Google OAuth keys, MySQL config, etc).
+   - Copy `.env.example` to `.env` and add your secrets (Google OAuth keys, PostgreSQL config, etc).
    - For fast local development or testing (no database required, analytics/statistics in-memory only):
 
      ```bash
@@ -154,11 +193,11 @@ on every server.
 - **Cosmetic slots** – a player wears one item per slot: head, bandana, ears, face, neck, shoulder
   pet, head pet, companion (an animal that walks next to the player), back, wings, tail, aura, ring
   and shield (replaces the shield in the hand). The server only accepts these slot names
-  (`COSMETIC_SLOTS` in `routes/luxCosmetics.js`); the mod draws everything itself.
+  (`COSMETIC_SLOTS` in `server/routes/luxCosmetics.js`); the mod draws everything itself.
 - **Lux Credits (shop)** – cosmetics, emotes and name style features (colors, animations, bold,
   the custom second line under the name and its own colors/animations) cost Lux Credits; a few
-  items are free. Default prices live in `luxShop.js` (names for the admin panel in the generated
-  `luxShopNames.js`); admins change prices under **Admin → Community → Lux Shop** (table
+  items are free. Default prices live in `server/lux/luxShop.js` (names for the admin panel in the generated
+  `server/lux/luxShopNames.js`); admins change prices under **Admin → Community → Lux Shop** (table
   `lux_prices`). `/live` carries a price version, so every mod reloads the shop within seconds. The mod reads `GET /api/lux/shop` (balance, prices, owned items) and buys with
   `POST /api/lux/shop/buy {item}`. The server only shares what a player owns: unowned items are
   stripped from the profile on save. **Credits cannot be bought** – they are only handed out
@@ -176,9 +215,9 @@ on every server.
 - **Capes from the website** – "Wear this cape" stores the cape with a timestamp and raises the
   player's revision: the mod switches to "From the marketplace" by itself and everybody sees the
   new cape within seconds. Approving or rejecting a picture also refreshes everybody wearing it.
-- Code: `routes/luxCosmetics.js`, tables in `db_init_lux.js`, test `npm run test:lux`.
+- Code: `server/routes/luxCosmetics.js`, tables in `server/database/db_init_lux.js`, test `npm run test:lux`.
 
-- **Friends & chat** (`luxFriends.js`, like Discord without voice) – requests by Minecraft name
+- **Friends & chat** (`server/lux/luxFriends.js`, like Discord without voice) – requests by Minecraft name
   (`POST /api/lux/friends/request {name}`, `accept` / `decline` / `cancel` / `remove` / `block` /
   `unblock` / `mute` with `{uuid}`), `GET /api/lux/friends` (friends with online status and
   activity, requests, blocked players). The mod sends a heartbeat `POST /api/lux/friends/poll
@@ -210,15 +249,15 @@ on every server.
 - **Tailwind CSS** – Modern styles
 - **Socket.IO** – Real-time analytics/live updates
 - **Passport** – Google OAuth login and secure authentication
-- **MySQL** – Data storage (extensions, users, news) in production
+- **PostgreSQL** – Data storage (extensions, users, news) in production
 
 ---
 
 ## Development
 
 - No database or API keys are required for development: `npm run dev` starts an in-memory server safe for local UI/feature testing.
-- All UI (user and admin) lives in the `html/` directory and static/public resources.
-- For full-stack testing (OAuth, MySQL, etc), configure `.env` and use `npm start`.
+- All UI (user and admin) lives in `client/src/`.
+- For full-stack testing (OAuth, PostgreSQL, etc), configure `.env` and use `npm start`.
 
 ---
 

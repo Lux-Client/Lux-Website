@@ -19,7 +19,7 @@ const h = new Harness();
 const sha = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
 
 const { buildZip } = require('./zipFixture');
-const scanQueue = require(path.join(__dirname, '..', 'scanQueue.js'));
+const scanQueue = require(path.join(__dirname, '..', 'server', 'codes', 'scanQueue.js'));
 
 const OWN_MOD = buildZip({ 'fabric.mod.json': '{"id":"mymod"}', 'com/example/MyMod.class': 'class bytes '.repeat(200) });
 const OWN_PACK = buildZip({ 'pack.mcmeta': '{"pack":{"pack_format":34}}', 'assets/minecraft/textures/a.png': 'png'.repeat(100) });
@@ -40,7 +40,7 @@ function exportBody(extra = {}) {
 
 async function main() {
     await h.start({
-        mount: (app) => require(path.join(__dirname, '..', 'codes_system.js'))(app, 'test-admin-password', h.pool)
+        mount: (app) => require(path.join(__dirname, '..', 'server', 'codes', 'codes_system.js'))(app, 'test-admin-password', h.pool)
     });
     await h.pool.query(`
         CREATE TABLE IF NOT EXISTS modpack_codes (
@@ -207,9 +207,9 @@ async function main() {
     const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
     fs.utimesSync(codeFile, old, old);
 
-    const codeFiles = require(path.join(__dirname, '..', 'codeFiles.js'));
+    const codeFiles = require(path.join(__dirname, '..', 'server', 'codes', 'codeFiles.js'));
     // Die Aufraeumrunde laeuft beim Start und stuendlich; hier direkt anstossen.
-    const codesSystemPath = require.resolve(path.join(__dirname, '..', 'codes_system.js'));
+    const codesSystemPath = require.resolve(path.join(__dirname, '..', 'server', 'codes', 'codes_system.js'));
     delete require.cache[codesSystemPath];
     const fakeApp = { get() {}, post() {}, put() {}, patch() {}, delete() {} };
     require(codesSystemPath)(fakeApp, 'x', h.pool);

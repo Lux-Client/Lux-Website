@@ -5,7 +5,7 @@ const assert = require('assert');
 const net = require('net');
 const path = require('path');
 const sharp = require('sharp');
-const s = require(path.join(__dirname, '..', 'luxServers.js'));
+const s = require(path.join(__dirname, '..', 'server', 'lux', 'luxServers.js'));
 
 function varint(n) {
     const out = [];

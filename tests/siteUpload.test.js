@@ -6,7 +6,7 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const sharp = require('sharp');
-const createSiteUpload = require('../middleware/siteUpload');
+const createSiteUpload = require('../server/middleware/siteUpload');
 
 let failed = 0;
 const check = (name, ok, detail) => {

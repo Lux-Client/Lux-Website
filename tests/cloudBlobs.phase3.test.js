@@ -27,8 +27,8 @@ async function exists(file) {
 async function main() {
     await h.start();
 
-    const { addRefs, removeRefsForRevision, enqueueOrphans } = require('../cloudBlobs');
-    const { runGc, runReconcile, getGcStatus } = require('../jobs/cloudGc');
+    const { addRefs, removeRefsForRevision, enqueueOrphans } = require('../server/cloud/cloudBlobs');
+    const { runGc, runReconcile, getGcStatus } = require('../server/jobs/cloudGc');
 
     const userA = await h.createUser({ googleId: 'g-a', username: 'beatv' });
     const userB = await h.createUser({ googleId: 'g-b', username: 'otheruser' });

@@ -25,9 +25,9 @@ Module._load = function (request, parent, isMain) {
 };
 
 const SITE = path.resolve(__dirname, '..');
-const pool = require(path.join(SITE, 'database.js'));
-const email = require(path.join(SITE, 'email.js'));
-const c = require(path.join(SITE, 'auth', 'crypto.js'));
+const pool = require(path.join(SITE, 'server', 'database', 'database.js'));
+const email = require(path.join(SITE, 'server', 'services', 'email.js'));
+const c = require(path.join(SITE, 'server', 'auth', 'crypto.js'));
 
 const outbox = [];
 let nextResult = null;
@@ -98,19 +98,19 @@ async function main() {
     `);
     // An old Google account, to check the migration and the shared-email case.
     await conn.query("INSERT INTO users (google_id, username, email) VALUES ('g-1', 'googler', 'googler@example.com')");
-    await require(path.join(SITE, 'db_init_auth.js')).createAuthTables(conn);
+    await require(path.join(SITE, 'server', 'database', 'db_init_auth.js')).createAuthTables(conn);
     conn.release();
 
     const express = require('express');
     const session = require('express-session');
-    const passport = require(path.join(SITE, 'passport-setup.js'));
+    const passport = require(path.join(SITE, 'server', 'services', 'passport-setup.js'));
     const app = express();
     app.use(session({ secret: 'x', resave: false, saveUninitialized: false }));
     app.use(passport.initialize());
     app.use(passport.session());
-    const monitoring = require(path.join(SITE, 'monitoring.js'));
+    const monitoring = require(path.join(SITE, 'server', 'services', 'monitoring.js'));
     app.use(monitoring.middleware());
-    app.use(require(path.join(SITE, 'routes', 'accountAuth.js'))({ pool, email, now: () => clock, limitScale: 10 }));
+    app.use(require(path.join(SITE, 'server', 'routes', 'accountAuth.js'))({ pool, email, now: () => clock, limitScale: 10 }));
     app.delete('/api/user/delete', (req, res) => {
         try { throw new Error('cloud purge exploded'); } catch (err) {
             monitoring.noteError(res, err);
@@ -363,7 +363,7 @@ async function main() {
     await test('rate limit: the sixth registration from one address within an hour is refused', async () => {
         const strict = express();
         strict.use(session({ secret: 'y', resave: false, saveUninitialized: false }));
-        strict.use(require(path.join(SITE, 'routes', 'accountAuth.js'))({ pool, email, now: () => clock }));
+        strict.use(require(path.join(SITE, 'server', 'routes', 'accountAuth.js'))({ pool, email, now: () => clock }));
         const s2 = strict.listen(0);
         await new Promise((r) => s2.once('listening', r));
         const x = new Client(s2.address().port);

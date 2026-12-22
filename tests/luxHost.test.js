@@ -43,9 +43,9 @@ async function main() {
     const h = new Harness();
     await h.start({ mount: () => {} });
     const conn = await h.pool.getConnection();
-    await require(path.join(__dirname, '..', 'db_init_lux.js')).createLuxTables(conn);
+    await require(path.join(__dirname, '..', 'server', 'database', 'db_init_lux.js')).createLuxTables(conn);
     conn.release();
-    const host = require(path.join(__dirname, '..', 'luxHost.js'));
+    const host = require(path.join(__dirname, '..', 'server', 'lux', 'luxHost.js'));
 
     const players = { ['a'.repeat(64)]: { uuid: 'u1', name: 'Alice' }, ['b'.repeat(64)]: { uuid: 'u2', name: 'Bob' } };
     const relay = host.createRelay({ tokenPlayer: async (t) => players[t] || null, portHosts: true, resumeMs: 400 });

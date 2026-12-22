@@ -1,6 +1,6 @@
 // Lux Client mod download picker: newest jar per Minecraft version from the
 // Lux-Mod releases, drafts/prereleases ignored, GitHub failures served from cache.
-const { parseLuxModReleases, createLuxModDownloadsHandler } = require('../luxModDownloads');
+const { parseLuxModReleases, createLuxModDownloadsHandler } = require('../server/lux/luxModDownloads');
 
 let failed = 0;
 const check = (name, ok, detail) => {

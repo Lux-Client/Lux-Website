@@ -3,8 +3,8 @@
 
 const assert = require('assert');
 const { Harness } = require('./luxcloudHarness');
-const { createModNotify } = require('../modNotify');
-const { mergeOnline } = require('../onlineStats');
+const { createModNotify } = require('../server/services/modNotify');
+const { mergeOnline } = require('../server/services/onlineStats');
 
 const URL_OK = `https://discord.com/api/webhooks/123456789012345678/${'aB3_-'.repeat(13)}`;
 const ME = '213237269000000000';

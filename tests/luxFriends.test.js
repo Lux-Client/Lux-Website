@@ -18,14 +18,14 @@ async function main() {
     const hasJoined = async (name) => (known[name] ? { uuid: known[name], name } : null);
     await h.start({
         mount: (app) => {
-            const createLuxRouter = require(path.join(__dirname, '..', 'routes', 'luxCosmetics.js'));
+            const createLuxRouter = require(path.join(__dirname, '..', 'server', 'routes', 'luxCosmetics.js'));
             luxRouter = createLuxRouter({ hasJoined, lookupName: async () => null, imageDir: path.join(h.storageRoot, 'lux-capes') });
             friendsApi = luxRouter.luxFriends;
             app.use('/api/lux', luxRouter);
         }
     });
     const conn = await h.pool.getConnection();
-    await require(path.join(__dirname, '..', 'db_init_lux.js')).createLuxTables(conn);
+    await require(path.join(__dirname, '..', 'server', 'database', 'db_init_lux.js')).createLuxTables(conn);
     conn.release();
 
     let failures = 0;
@@ -436,7 +436,7 @@ async function main() {
     });
 
     await test('friend cap on both sides', async () => {
-        const { MAX_FRIENDS } = require(path.join(__dirname, '..', 'luxFriends.js'));
+        const { MAX_FRIENDS } = require(path.join(__dirname, '..', 'server', 'lux', 'luxFriends.js'));
         const overview = await api(dave, 'GET', '/friends');
         assert.strictEqual(overview.body.limit, MAX_FRIENDS);
         for (let i = 0; i < MAX_FRIENDS; i++) {
@@ -503,7 +503,7 @@ async function main() {
     await h.pool.query('INSERT INTO lux_friends (a_uuid, b_uuid, created_at) VALUES (?, ?, ?) ON CONFLICT (a_uuid, b_uuid) DO NOTHING RETURNING a_uuid', [ALICE < CAROL ? ALICE : CAROL, ALICE < CAROL ? CAROL : ALICE, 1]);
 
     await test('voice messages: checked, max 5 minutes, only for the chat partners', async () => {
-        const { checkVoice } = require(path.join(__dirname, '..', 'luxFriends.js'));
+        const { checkVoice } = require(path.join(__dirname, '..', 'server', 'lux', 'luxFriends.js'));
         const info = checkVoice(luxv(2));
         assert.strictEqual(info.ms, 2000);
         assert.strictEqual(info.wave.length, 40);
@@ -615,7 +615,7 @@ async function main() {
     });
 
     await test('at most 2500 open requests per player', async () => {
-        const { MAX_INCOMING } = require(path.join(__dirname, '..', 'luxFriends.js'));
+        const { MAX_INCOMING } = require(path.join(__dirname, '..', 'server', 'lux', 'luxFriends.js'));
         const rows = [];
         for (let i = 0; i < MAX_INCOMING; i++) rows.push(`f${String(i).padStart(31, '0')}`);
         for (const r of rows) await h.pool.query('INSERT INTO lux_friend_requests (from_uuid, to_uuid, created_at) VALUES (?, ?, ?) RETURNING from_uuid', [r, CAROL, 1]);

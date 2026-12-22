@@ -70,8 +70,8 @@ async function statusOf(uuid) {
 async function main() {
     await h.start();
 
-    const { runExpiry } = require('../jobs/cloudExpiry');
-    const { purgeCloudData, purgeEverything } = require('../cloudAccount');
+    const { runExpiry } = require('../server/jobs/cloudExpiry');
+    const { purgeCloudData, purgeEverything } = require('../server/cloud/cloudAccount');
 
     const userA = await h.createUser({ googleId: 'g-p10a', username: 'beatv', email: 'a@example.com' });
     const userB = await h.createUser({ googleId: 'g-p10b', username: 'zweiter', email: 'b@example.com' });

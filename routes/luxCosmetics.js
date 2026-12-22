@@ -23,6 +23,7 @@ const { attachDaily } = require('../luxDaily');
 const { attachCreators } = require('../luxCreators');
 const { attachHost } = require('../luxHost');
 const luxTime = require('../luxTime');
+const modNotify = require('../modNotify');
 
 const TOKEN_DAYS = 30;
 /** How long a player counts as "playing with Lux" (the mod pings every 2 minutes). */
@@ -299,6 +300,11 @@ function createLuxRouter(options = {}) {
         return rows[0] || null;
     }
 
+    async function playerName(uuid) {
+        const [rows] = await pool.query('SELECT name FROM lux_players WHERE uuid = ?', [uuid]);
+        return rows[0] ? rows[0].name : 'unknown';
+    }
+
     /** Stores a picture (file name = sha256). A picture that was rejected once stays rejected. */
     async function storeImage(buf, { ownerUuid = null, ownerUserId = null } = {}) {
         const img = await normalizePng(buf);
@@ -312,6 +318,8 @@ function createLuxRouter(options = {}) {
                 [hash, img.width, img.height, 'pending', ownerUuid, ownerUserId, now()]
             );
             row = await imageRow(hash);
+            // marketplace uploads are announced with their title (POST /capes)
+            if (ownerUuid) modNotify.notify('cape', { From: await playerName(ownerUuid), Where: 'Own picture from the game' });
         }
         return row;
     }
@@ -1282,6 +1290,7 @@ function createLuxRouter(options = {}) {
             'INSERT INTO lux_capes (user_id, title, image_hash, status, created_at) VALUES (?, ?, ?, ?, ?)',
             [user.id, title, img.hash, 'pending', now()]
         );
+        modNotify.notify('cape', { Name: title, From: user.username, Where: 'Cape marketplace' });
         res.status(201).json({
             ...listing({ id: result.insertId, title, image_hash: img.hash, author: user.username, uses: 0, created_at: now() }),
             status: 'pending'

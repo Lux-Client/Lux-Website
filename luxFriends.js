@@ -24,6 +24,7 @@
      friends of friends, nobody), at most MAX_INCOMING open requests per player, spam checks and
      reports (admin inbox under /admin/friend-reports). */
 
+const modNotify = require('./modNotify');
 const crypto = require('crypto');
 const express = require('express');
 const sharp = require('sharp');
@@ -296,6 +297,8 @@ async function createFriendTables(connection) {
     // requests: everyone | friends_of_friends | nobody; status: online | away | dnd | invisible
     await connection.query("ALTER TABLE lux_friend_settings ADD COLUMN IF NOT EXISTS requests VARCHAR(20) NOT NULL DEFAULT 'everyone'");
     await connection.query("ALTER TABLE lux_friend_settings ADD COLUMN IF NOT EXISTS status VARCHAR(12) NOT NULL DEFAULT 'online'");
+    // "Share anonymous usage data" in the launcher: off = the player is not counted in the mod either.
+    await connection.query('ALTER TABLE lux_friend_settings ADD COLUMN IF NOT EXISTS launcher_stats BOOLEAN NOT NULL DEFAULT TRUE');
     await connection.query(`
         CREATE TABLE IF NOT EXISTS lux_social_bans (
             uuid VARCHAR(32) PRIMARY KEY,
@@ -315,6 +318,10 @@ function attachFriends(router, ctx) {
 
     /** uuid -> { kind, version, server, address, at } */
     const presence = new Map();
+    /** uuid -> { version, at }: players with the game open who are counted in the online number of the admin panel */
+    const counted = new Map();
+    /** uuid -> usage statistics switched on in the launcher? (cache of lux_friend_settings.launcher_stats) */
+    const launcherStats = new Map();
     /** uuid -> time of the last Lux Launcher heartbeat (launcher open; the game does not have to run) */
     const launcherSeen = new Map();
     /** uuid -> { share, until } */
@@ -416,6 +423,36 @@ function attachFriends(router, ctx) {
         if (await banOf(uuid)) return null;
         if ((await settingsOf(uuid)).status === 'invisible') return null;
         return p;
+    }
+
+    async function launcherStatsOn(uuid) {
+        if (launcherStats.has(uuid)) return launcherStats.get(uuid);
+        const [rows] = await pool.query('SELECT launcher_stats FROM lux_friend_settings WHERE uuid = ?', [uuid]);
+        const on = rows[0] ? rows[0].launcher_stats !== false : true;
+        if (launcherStats.size > 20000) launcherStats.clear();
+        launcherStats.set(uuid, on);
+        return on;
+    }
+
+    /** The launcher tells its "Share anonymous usage data" switch with every heartbeat; kept for the account. */
+    async function setLauncherStats(uuid, on) {
+        if (await launcherStatsOn(uuid) === on) return;
+        await pool.query(
+            `INSERT INTO lux_friend_settings (uuid, launcher_stats, updated_at) VALUES (?, ?, ?)
+             ON CONFLICT (uuid) DO UPDATE SET launcher_stats = EXCLUDED.launcher_stats RETURNING uuid`,
+            [uuid, on, now()]
+        );
+        launcherStats.set(uuid, on);
+        if (!on) counted.delete(uuid);
+    }
+
+    /**
+     * Counts a player for the online number. Only mods that have the switch ("stats" in the
+     * heartbeat) are counted, and only while it is on here and in the launcher.
+     */
+    async function countOnline(uuid, stats, version) {
+        if (stats === true && await launcherStatsOn(uuid)) counted.set(uuid, { version, at: now() });
+        else counted.delete(uuid);
     }
 
     async function settingsOf(uuid) {
@@ -746,10 +783,12 @@ function attachFriends(router, ctx) {
     /**
      * Launcher heartbeat (every ~20 s while the Lux Launcher is open): friends see you online
      * "in the Lux Launcher" when the game is not running. The game's own heartbeat always wins.
+     * Body: { analytics } = the "Share anonymous usage data" switch (missing in older launchers).
      * Answer: the account settings (status etc.), so a change made in the game shows up in the launcher.
      */
     router.post('/friends/presence', pollLimiter, wrap(async (req, res) => {
         const p = await requireMod(req);
+        if (req.body && typeof req.body.analytics === 'boolean') await setLauncherStats(p.uuid, req.body.analytics);
         const ban = await banOf(p.uuid);
         if (ban) return res.json({ banned: true, reason: ban.reason });
         launcherSeen.set(p.uuid, now());
@@ -759,16 +798,18 @@ function attachFriends(router, ctx) {
 
     /**
      * Heartbeat (every few seconds while the game runs): what the player is doing right now.
-     * Body: { kind: 'menu'|'single'|'server', version, server (public name or null), address, since (last message id seen) }
+     * Body: { kind: 'menu'|'single'|'server', version, server (public name or null), address, since (last message id seen),
+     *         stats (count me in the online statistics) }
      * Answer: new incoming messages since `since`, open request count, unread total.
      */
     router.post('/friends/poll', pollLimiter, wrap(async (req, res) => {
         const p = await requireMod(req);
+        const b = req.body || {};
+        const str = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+        await countOnline(p.uuid, b.stats, str(b.version, 20));
         const ban = await banOf(p.uuid);
         if (ban) return res.json({ banned: true, reason: ban.reason, messages: [], requests: 0, unread: 0 });
-        const b = req.body || {};
         const kind = ['menu', 'single', 'server'].includes(b.kind) ? b.kind : 'menu';
-        const str = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
         const address = kind === 'server' ? str(b.address, 100) : null;
         const prev = presence.get(p.uuid);
         const joined = prev && prev.address === address && prev.at >= now() - ONLINE_MS ? prev.joined : now();
@@ -1255,6 +1296,8 @@ function attachFriends(router, ctx) {
             'INSERT INTO lux_reports (reporter_uuid, reported_uuid, reason, details, messages, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
             [me.uuid, other, reason, details || null, JSON.stringify(snapshot), now()]
         );
+        // Without the chat itself: that stays in the admin panel.
+        modNotify.notify('chat_report', { Player: op.name, 'Reported by': me.name, Reason: reason, Details: details });
         if (b.block === true) {
             await unfriend(me.uuid, other);
             await pool.query('DELETE FROM lux_friend_requests WHERE (from_uuid = ? AND to_uuid = ?) OR (from_uuid = ? AND to_uuid = ?)', [me.uuid, other, other, me.uuid]);
@@ -1538,6 +1581,7 @@ function attachFriends(router, ctx) {
         for (const [k, v] of presence) if (v.at < t - 10 * 60 * 1000) presence.delete(k);
         for (const [k, v] of launcherSeen) if (v < t - 10 * 60 * 1000) launcherSeen.delete(k);
         for (const [k, v] of banCache) if (v.until < t) banCache.delete(k);
+        for (const [k, v] of counted) if (v.at < t - ONLINE_MS) counted.delete(k);
         try {
             await pool.query('DELETE FROM lux_messages WHERE created_at < ?', [t - KEEP_MESSAGES_MS]);
         } catch {
@@ -1558,6 +1602,11 @@ function attachFriends(router, ctx) {
         /** For the admin player panel. */
         async socialBan(uuid) {
             return banOf(uuid);
+        },
+        /** Players with the game open right now (for the online number in the admin panel). */
+        onlineClients() {
+            const t = now() - ONLINE_MS;
+            return [...counted].filter(([, v]) => v.at >= t).map(([uuid, v]) => ({ uuid, version: v.version }));
         },
         cleanImages,
         cleanVoice,

@@ -17,6 +17,7 @@ const fsp = require('fs/promises');
 const os = require('os');
 const path = require('path');
 
+const modNotify = require('./modNotify');
 const engine = require('./clamavEngine');
 const { builtinScan, virusTotalLookup } = require('./codeFileScan');
 
@@ -255,6 +256,7 @@ async function processJob(job) {
                 // Neue Datei: bleibt gesperrt, bis ein Admin sie erneut pruefen laesst.
                 // Nachpruefung: der alte saubere Befund bleibt stehen.
                 if (job.reason !== 'rescan') await setBlobStatus(hash, 'error', verdict.engine, verdict.reason);
+                modNotify.notify('virus', { Result: 'Check failed, the file stays blocked', File: hash.slice(0, 12), Reason: verdict.reason });
                 log('error', `#${job.id} failed after ${attempts} attempts: ${verdict.reason}`, { jobId: job.id });
             } else {
                 const delay = backoffMs(attempts);
@@ -268,6 +270,7 @@ async function processJob(job) {
         if (verdict.status === 'infected') {
             await setBlobStatus(hash, 'infected', verdict.engine, verdict.reason);
             await finishJob(job, { status: 'done', result: 'infected', engine: verdict.engine, detail: verdict.reason, attempts });
+            modNotify.notify('virus', { Result: 'Infected file blocked', File: hash.slice(0, 12), Reason: verdict.reason });
             log('infected', `#${job.id} ${hash.slice(0, 12)} blocked: ${verdict.reason}`, { jobId: job.id, sha256: hash });
         } else {
             const used = engines.join('+');

@@ -65,6 +65,9 @@ export default function OverviewView({
                 {liveStats.activeUsers || 0}
               </p>
               <Sparkline data={activity.active} color="#10b981" />
+              <p className="text-[11px] leading-snug text-white/[0.42]" title="Someone who uses the launcher and the client is counted once.">
+                {liveStats.launcherUsers ?? liveStats.activeUsers ?? 0} with launcher · {liveStats.clientOnly ?? 0} client only
+              </p>
               {liveStats.server && (
                 <p className="text-[10px] leading-snug text-white/[0.28]" title={`Server ${liveStats.server}, started ${new Date(liveStats.serverStartedAt).toLocaleString()}`}>
                   {liveStats.connections ?? 0} connections
@@ -87,6 +90,10 @@ export default function OverviewView({
                 {liveStats.playingUsers || 0}
               </p>
               <Sparkline data={activity.playing} color="#3b82f6" />
+              <p className="text-[11px] leading-snug text-white/[0.42]" title="Players with the Lux Client mod, started with or without the launcher.">
+                {liveStats.clientUsers ?? 0} with Lux Client
+                {Object.entries(liveStats.clientGameVersions || {}).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([v, n]) => ` · ${v}: ${n}`).join('')}
+              </p>
             </div>
 
             <StatTile

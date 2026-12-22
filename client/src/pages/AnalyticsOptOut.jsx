@@ -1,7 +1,7 @@
 import PageShell from '../components/PageShell'
 import MarkdownContent from '../components/MarkdownContent'
 
-const content = `Lux Launcher only uses anonymous operational statistics. No personal browsing profile is created.
+const content = `The Lux Launcher and the Lux Client mod only use anonymous operational statistics. No personal browsing profile is created.
 
 ## Launcher information
 
@@ -18,7 +18,7 @@ const content = `Lux Launcher only uses anonymous operational statistics. No per
 ## Active user data
 
 - Anonymous active launcher count
-- Anonymous in-game count
+- Anonymous in-game count, including players who use the Lux Client mod without the launcher (your Minecraft account is only used to avoid counting you twice; the count itself is not stored)
 - Aggregated currently played instances
 
 ## Download tracking
@@ -36,7 +36,9 @@ Website-created codes expire after **5 days**. Launcher account codes expire aft
 
 ## Opting out
 
-In the Lux Launcher, go to **Settings → Privacy** and turn off **"Share anonymous usage data"**. This immediately stops the launcher from sending session data (whether you're playing) and download tracking — no restart required. Functional modpack-code data is retained only when you actively create or use share codes, independent of this setting.`
+In the Lux Launcher, go to **Settings → Privacy** and turn off **"Share anonymous usage data"**. This immediately stops the launcher from sending session data (whether you're playing) and download tracking — no restart required. Functional modpack-code data is retained only when you actively create or use share codes, independent of this setting. The setting also applies to the Lux Client mod: with the same Minecraft account you are no longer counted there either, even if you start the game without the launcher.
+
+If you only use the Lux Client mod, open its module menu, go to **Friends** and turn off **"Count me in the online statistics"**.`
 
 export default function AnalyticsOptOut() {
   return (

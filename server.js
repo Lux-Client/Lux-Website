@@ -212,7 +212,7 @@ const activeSessions = new Map();
 // and `server` names this process: two different names on one dashboard mean two containers
 // are running behind the proxy, each with its own launchers.
 const RECONNECT_GRACE_MS = 45 * 1000;
-const recentlyDisconnected = new Map(); // machineId -> { at, isPlaying, version }
+const recentlyDisconnected = new Map(); // machineId -> { at, isPlaying, version, uuid }
 const reconnectLog = []; // timestamps of connects from machines seen before
 const seenMachinesThisBoot = new Set();
 const SERVER_INSTANCE = `${require('os').hostname()}-${Date.now().toString(36)}`;
@@ -254,6 +254,8 @@ app.use((req, res, next) => {
 });
 
 // Error rate per area for the admin panel (see monitoring.js).
+const modNotify = require('./modNotify');
+const { mergeOnline } = require('./onlineStats');
 const monitoring = require('./monitoring');
 monitoring.start();
 app.use(monitoring.middleware());
@@ -498,7 +500,7 @@ io.on('connection', (socket) => {
             // Only if no other socket of this machine is still connected.
             const stillConnected = [...activeSessions.values()].some((s) => String(s?.machineId || '').trim() === machineId);
             if (!stillConnected) {
-                recentlyDisconnected.set(machineId, { at: Date.now(), isPlaying: !!session.isPlaying, version: session.version });
+                recentlyDisconnected.set(machineId, { at: Date.now(), isPlaying: !!session.isPlaying, version: session.version, uuid: session.uuid || null });
                 setTimeout(emitLiveStats, RECONNECT_GRACE_MS + 1000).unref?.();
             }
         }
@@ -507,27 +509,20 @@ io.on('connection', (socket) => {
 });
 
 function getLiveStats() {
-    let activeUsers = 0;
-    let playingUsers = 0;
+    const launchers = new Map(); // machine -> { uuid, isPlaying }
     const versions = {};
     const playingInstances = {};
-    const activeMachineKeys = new Set();
-    const playingMachineKeys = new Set();
 
     activeSessions.forEach((session, socketId) => {
         const machineKey = String(session?.machineId || '').trim() || `socket:${socketId}`;
 
         if (session.version && session.version !== 'unknown') {
-            if (!activeMachineKeys.has(machineKey)) {
-                activeMachineKeys.add(machineKey);
-                activeUsers++;
-            }
+            const entry = launchers.get(machineKey) || { uuid: null, isPlaying: false };
+            entry.uuid = session.uuid || entry.uuid;
+            entry.isPlaying = entry.isPlaying || Boolean(session.isPlaying);
+            launchers.set(machineKey, entry);
 
             if (session.isPlaying) {
-                if (!playingMachineKeys.has(machineKey)) {
-                    playingMachineKeys.add(machineKey);
-                    playingUsers++;
-                }
                 if (session.instance) {
                     playingInstances[session.instance] = (playingInstances[session.instance] || 0) + 1;
                 }
@@ -542,17 +537,15 @@ function getLiveStats() {
     let reconnecting = 0;
     for (const [machineId, info] of recentlyDisconnected) {
         if (now - info.at > RECONNECT_GRACE_MS) { recentlyDisconnected.delete(machineId); continue; }
-        if (activeMachineKeys.has(machineId)) continue;
-        activeMachineKeys.add(machineId);
-        activeUsers++;
+        if (launchers.has(machineId)) continue;
+        launchers.set(machineId, { uuid: info.uuid, isPlaying: info.isPlaying });
         reconnecting++;
-        if (info.isPlaying && !playingMachineKeys.has(machineId)) { playingMachineKeys.add(machineId); playingUsers++; }
     }
     while (reconnectLog.length && now - reconnectLog[0] > 10 * 60 * 1000) reconnectLog.shift();
 
     return {
-        activeUsers,
-        playingUsers,
+        // launchers plus players who use the Lux Client mod without the launcher, nobody twice
+        ...mergeOnline([...launchers.values()], luxOnlineClients()),
         versions,
         playingInstances,
         connections: activeSessions.size,
@@ -562,6 +555,20 @@ function getLiveStats() {
         serverStartedAt: SERVER_STARTED_AT
     };
 }
+
+// Set once the Lux routes are mounted (further down).
+let luxOnlineClients = () => [];
+
+// The mod reports over plain HTTP, so nothing triggers an update when players come and go.
+let lastOnline = '';
+setInterval(() => {
+    if (!io.sockets.adapter.rooms.get('admin')?.size) return;
+    const { activeUsers, playingUsers, clientUsers, clientOnly, clientGameVersions } = getLiveStats();
+    const key = JSON.stringify([activeUsers, playingUsers, clientUsers, clientOnly, clientGameVersions]);
+    if (key === lastOnline) return;
+    lastOnline = key;
+    emitLiveStats();
+}, 5000).unref();
 
 function emitLiveStats() {
     io.to('admin').emit('live-update', {
@@ -779,6 +786,7 @@ app.post('/api/extensions/upload', ensureAuthenticated, upload.fields([
             );
 
             await connection.commit();
+            modNotify.notify('extension', { Name: name, From: req.user.username, Version: version || '1.0.0' });
             res.json({ success: true, extensionId });
         } catch (err) {
             await connection.rollback();
@@ -803,7 +811,7 @@ app.post('/api/extensions/update/:id', ensureAuthenticated, upload.fields([
     const files = req.files;
 
     try {
-        const [rows] = await pool.query('SELECT user_id FROM extensions WHERE id = ?', [id]);
+        const [rows] = await pool.query('SELECT user_id, name FROM extensions WHERE id = ?', [id]);
         if (rows.length === 0) return res.status(404).json({ error: 'Extension not found' });
         if (rows[0].user_id !== req.user.id && req.user.role !== 'admin') {
             return res.status(403).json({ error: 'Forbidden' });
@@ -833,7 +841,8 @@ app.post('/api/extensions/update/:id', ensureAuthenticated, upload.fields([
             await pool.query(`UPDATE extensions SET ${updateFields.join(', ')} WHERE id = ?`, queryParams);
         }
 
-        await pool.query('UPDATE extensions SET status = "pending" WHERE id = ? AND status = "action_required"', [id]);
+        const [resubmitted] = await pool.query('UPDATE extensions SET status = "pending" WHERE id = ? AND status = "action_required"', [id]);
+        if (resubmitted.affectedRows) modNotify.notify('extension', { Name: rows[0].name, From: req.user.username, Note: 'Changed after your feedback' });
 
         res.json({ success: true, message: 'Extension updated successfully' });
     } catch (err) {
@@ -848,7 +857,7 @@ app.post('/api/extensions/:id/version', ensureAuthenticated, upload.single('exte
     if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
     try {
-        const [rows] = await pool.query('SELECT user_id FROM extensions WHERE id = ?', [id]);
+        const [rows] = await pool.query('SELECT user_id, name FROM extensions WHERE id = ?', [id]);
         if (rows.length === 0) return res.status(404).json({ error: 'Extension not found' });
         if (rows[0].user_id !== req.user.id && req.user.role !== 'admin') {
             return res.status(403).json({ error: 'Forbidden' });
@@ -859,6 +868,7 @@ app.post('/api/extensions/:id/version', ensureAuthenticated, upload.single('exte
             [id, version, changelog, req.file.filename, 'pending']
         );
         await pool.query('UPDATE extensions SET status = "pending" WHERE id = ? AND status = "action_required"', [id]);
+        modNotify.notify('version', { Name: rows[0].name, Version: version, From: req.user.username });
 
         res.json({ success: true });
     } catch (err) {
@@ -1049,6 +1059,7 @@ app.post('/api/reports', ensureAuthenticated, async (req, res) => {
         if (!result.affectedRows) {
             return res.status(409).json({ error: 'You already reported this.' });
         }
+        modNotify.notify('report', { What: targetType === 'extension' ? 'Extension' : 'Comment', From: req.user.username, Reason: reason });
         res.json({ success: true });
     } catch (err) {
         console.error('[API Error] Submit report failed:', err);
@@ -1573,6 +1584,22 @@ app.post('/api/admin/health/seen', ensureAdmin, async (req, res) => {
     }
 });
 
+// Discord webhook for new things to moderate (address, who gets pinged, which kinds).
+const modNotifier = modNotify.start({ pool, siteUrl: (process.env.SITE_URL || 'https://lux.pluginhub.de').replace(/\/+$/, '') });
+const webhookRoute = (action, fn) => async (req, res) => {
+    try {
+        const view = await fn(req);
+        if (action) await logAdminAction(req, action, 'webhook', 'moderation');
+        res.json(view);
+    } catch (err) {
+        if (!err.status) console.error('[ModNotify]', err.message);
+        res.status(err.status || 500).json({ error: err.status ? err.message : 'Database error' });
+    }
+};
+app.get('/api/admin/webhook', ensureAdmin, webhookRoute(null, () => modNotifier.view()));
+app.put('/api/admin/webhook', ensureAdmin, webhookRoute('webhook.update', (req) => modNotifier.save(req.body || {})));
+app.post('/api/admin/webhook/test', ensureAdmin, webhookRoute(null, () => modNotifier.test()));
+
 app.get('/api/admin/audit-log', ensureAdmin, async (req, res) => {
     try {
         const [rows] = await pool.query('SELECT * FROM admin_audit_log ORDER BY created_at DESC LIMIT 200');
@@ -1846,6 +1873,7 @@ if (LUXCLOUD_SWITCHED_OFF) {
 // Lux Client mod: capes, name styles and the cape marketplace (with admin review).
 const luxRouter = require('./routes/luxCosmetics')({ imageDir: path.join(DATA_DIR, 'lux-capes') });
 app.use('/api/lux', luxRouter);
+luxOnlineClients = () => luxRouter.luxFriends.onlineClients();
 // Host World relay: Minecraft port for <name>.host.pluginhub.de (Coolify must publish this port).
 if (process.env.LUX_HOST_RELAY !== 'off') {
     luxRouter.luxHost.listen(Number(process.env.LUX_HOST_PORT || 25565), (port) => console.log(`[LuxHost] relay on port ${port}`));

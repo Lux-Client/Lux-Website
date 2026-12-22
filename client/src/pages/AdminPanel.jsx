@@ -5,6 +5,7 @@ import {
 } from 'chart.js'
 import { io } from 'socket.io-client'
 import {
+  Bell,
   BarChart2, Cloud as CloudIcon, Code2, Coins, HeartPulse, History, LayoutDashboard, ShoppingBag,
   Flag, Newspaper, RefreshCw, ShieldAlert, ShieldCheck, Ticket, Users as UsersIcon, CalendarClock, Flame, Star, Globe,
 } from 'lucide-react'
@@ -28,6 +29,7 @@ import LuxStoreView from '../components/admin/views/LuxStoreView'
 import LuxDailyView from '../components/admin/views/LuxDailyView'
 import LuxCreatorsView from '../components/admin/views/LuxCreatorsView'
 import LuxHostView from '../components/admin/views/LuxHostView'
+import ModWebhookView from '../components/admin/views/ModWebhookView'
 import AuditLogView from '../components/admin/views/AuditLogView'
 import HealthView from '../components/admin/views/HealthView'
 import VirusScanView from '../components/admin/views/VirusScanView'
@@ -64,6 +66,7 @@ const SECTIONS = [
   { id: 'cloud',      group: 'System',    label: 'Lux Cloud',     icon: CloudIcon,       level: 'admin', title: 'Lux Cloud',     description: 'Storage, deduplication, quotas and cleanup jobs.' },
   { id: 'virusscan',  group: 'System',    label: 'Virus check',   icon: ShieldAlert,     level: 'admin', title: 'Virus check',   description: 'Queue of uploaded files in modpack codes, ClamAV status and maintenance.' },
   { id: 'health',     group: 'System',    label: 'Health',        icon: HeartPulse,      level: 'admin', title: 'Health',        description: 'Error rate per area, recent failures and the email log.' },
+  { id: 'webhook',    group: 'System',    label: 'Discord alerts', icon: Bell,           level: 'admin', title: 'Discord alerts', description: 'A Discord message with a ping as soon as something new has to be moderated.' },
   { id: 'auditlog',   group: 'System',    label: 'Audit log',     icon: History,         level: 'admin', title: 'Audit log',     description: 'A record of every moderation action.' },
 ]
 
@@ -277,6 +280,15 @@ function AdminPanelInner() {
     const allowed = section.level === 'any' || (section.level === 'tools' ? canTools : isSessionAdmin)
     if (!allowed) setTab('overview')
   }, [tab, canTools, isSessionAdmin])
+
+  /* Links in the Discord alerts open the right section: /admin?tab=moderation */
+  useEffect(() => {
+    if (!isSessionAdmin) return
+    const wanted = new URLSearchParams(window.location.search).get('tab')
+    if (!wanted) return
+    if (SECTIONS.some(s => s.id === wanted)) setTab(wanted)
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+  }, [isSessionAdmin])
 
   // ─── Derived data ──────────────────────────────────────────────────────────
 
@@ -707,6 +719,8 @@ function AdminPanelInner() {
       {tab === 'virusscan' && isSessionAdmin && <VirusScanView />}
 
       {tab === 'health' && isSessionAdmin && <HealthView onSummaryChange={loadHealthSummary} />}
+
+      {tab === 'webhook' && isSessionAdmin && <ModWebhookView />}
 
       {tab === 'auditlog' && isSessionAdmin && (
         <AuditLogView entries={auditLog} loaded={auditLogLoaded} onRefresh={loadAuditLog} />

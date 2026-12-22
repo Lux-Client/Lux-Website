@@ -128,6 +128,28 @@ async function main() {
         await api(carol, 'POST', '/friends/settings', { status: 'online', shareServer: true });
     });
 
+    await test('online number: only with the switch, off in the launcher also counts for the game', async () => {
+        const has = (uuid) => friendsApi.onlineClients().some((c) => c.uuid === uuid);
+        const poll = (extra) => api(dave, 'POST', '/friends/poll', { kind: 'menu', version: '1.21.11', since: 0, ...extra });
+        await poll({});
+        assert.strictEqual(has(DAVE), false, 'older mods without the switch are not counted');
+        await poll({ stats: true });
+        assert.deepStrictEqual(friendsApi.onlineClients().filter((c) => c.uuid === DAVE), [{ uuid: DAVE, version: '1.21.11' }]);
+        await poll({ stats: false });
+        assert.strictEqual(has(DAVE), false);
+        await poll({ stats: true });
+        await api(dave, 'POST', '/friends/presence', { analytics: false });
+        assert.strictEqual(has(DAVE), false, 'switched off in the launcher: gone at once');
+        await poll({ stats: true });
+        assert.strictEqual(has(DAVE), false, 'and stays off without the launcher');
+        await api(dave, 'POST', '/friends/presence', {});
+        await poll({ stats: true });
+        assert.strictEqual(has(DAVE), false, 'an old launcher does not switch it on again');
+        await api(dave, 'POST', '/friends/presence', { analytics: true });
+        await poll({ stats: true });
+        assert.strictEqual(has(DAVE), true);
+    });
+
     await test('server sharing: domains shown by default, raw IPs private, setting off keeps only big servers', async () => {
         const bobOf = async () => (await api(alice, 'GET', '/friends')).body.friends.find((f) => f.name === 'Bob').activity;
         const settings = await api(bob, 'GET', '/friends/settings');

@@ -21,7 +21,7 @@ This information is not merged with other datasets and is processed on the basis
 
 ## 4. Analysis Tools
 
-We use anonymized statistics to understand how the Lux Launcher is used and to improve reliability. No personal usage profiles are created.
+We use anonymized statistics to understand how the Lux Launcher and the Lux Client mod are used and to improve reliability. No personal usage profiles are created.
 
 You can review the tracking scope on the **Opt-Out** page.
 

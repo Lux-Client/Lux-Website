@@ -1,5 +1,6 @@
 ﻿const express = require('express');
 const router = express.Router();
+const modNotify = require('../modNotify');
 const pool = require('../database');
 const upload = require('../middleware/upload');
 
@@ -73,6 +74,7 @@ router.post('/extensions/upload', ensureAuthenticated, upload.fields([
                 'pending'
             ]
         );
+        modNotify.notify('extension', { Name: name, From: req.user.username });
         res.json({ success: true, message: 'Extension uploaded and pending approval' });
     } catch (err) {
         res.status(500).json({ error: err.message });

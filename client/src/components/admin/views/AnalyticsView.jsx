@@ -59,8 +59,8 @@ export default function AnalyticsView({
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile icon={Wifi}       label="Active users"    value={liveStats.activeUsers || 0}  color="#10b981" live />
-        <StatTile icon={Download}   label="In game"         value={liveStats.playingUsers || 0} color="#3b82f6" live />
+        <StatTile icon={Wifi}       label="Active users"    value={liveStats.activeUsers || 0}  color="#10b981" hint={`${liveStats.launcherUsers ?? 0} with launcher · ${liveStats.clientOnly ?? 0} client only`} live />
+        <StatTile icon={Download}   label="In game"         value={liveStats.playingUsers || 0} color="#3b82f6" hint={`${liveStats.clientUsers ?? 0} with Lux Client`} live />
         <StatTile icon={User}       label="Unique machines" value={uniqueMachines.toLocaleString()} color="#8b5cf6" hint="All time" />
         <StatTile icon={BarChart2}  label="Launches today"  value={todaysLaunches} color="#e27602" />
       </div>

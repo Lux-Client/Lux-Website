@@ -691,6 +691,13 @@ function attachFriends(router, ctx) {
                 // Host World invite: valid while the world is online.
                 out.host = true;
                 out.active = typeof ctx.hostOnline === 'function' && ctx.hostOnline(String(inv.host));
+                // Which Minecraft version the world runs on, so the mod can help when it differs.
+                const info = out.active && typeof ctx.hostInfo === 'function' ? ctx.hostInfo(String(inv.host)) : null;
+                if (info) {
+                    out.hostVersion = info.version;
+                    out.hostProtocol = info.protocol;
+                    out.hostAny = info.any;
+                }
             } else out.active = !!(p && p.at >= now() - ONLINE_MS && p.kind === 'server' && p.address && p.address === inv.address
                 && Number(m.created_at) >= (p.joined || 0));
         } else if (m.voice) {

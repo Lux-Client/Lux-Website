@@ -1,21 +1,24 @@
 /* "Host World": friends join a Lux player's singleplayer world over the internet.
 
    The relay listens on one TCP port (25565). Three kinds of connections arrive there:
-   - "LUXH <token> <version>\n"  the host's mod (control line). The token is the mod's Lux token; the
-     address is always <MinecraftName>.host.pluginhub.de of that player. One address per player: a new
-     host connection for the same name replaces the old one (the old world is closed right away).
+   - "LUXH <token> <version> [session]\n"  the host's mod (control line). The token is the mod's Lux
+     token; the address is always <MinecraftName>.host.pluginhub.de of that player. One address per
+     player: a new host connection for the same name replaces the old one (the old world is closed right
+     away) - unless it carries the same session: then the same world just reconnected and nobody is kicked.
+     Later lines from the host: "INFO <base64 JSON>" (server list text, version, slots), "PLAYERS <n>",
+     "PONG", "STOP".
    - "LUXD <id>\n"               a data connection the host's mod opens for one joining player.
    - anything else               a normal Minecraft client. The handshake names the address it typed;
      the relay finds the host for that name, asks the host for a data connection ("OPEN <id>") and
      then just copies bytes both ways. No host online: a red "offline" line in the server list and a
      friendly kick message when joining.
 
-   Protection in front of the server may only let Minecraft traffic through on port 25565 and silently
-   drop everything else. The host's mod therefore has two ways to reach the relay (it tries them in
-   this order); after the opening both speak exactly the lines above:
-   1. port 25565, starting with a normal Minecraft login to "lux-relay.host.pluginhub.de"
-      (handshake + login start), directly followed by the LUXH / LUXD line;
-   2. a WebSocket on the website (wss://<site>/api/lux/host/ws), where the bytes are binary messages.
+   Protection in front of the server only lets Minecraft traffic through on port 25565. A host that
+   connects there with a Minecraft login gets through the opening, but everything after it is silently
+   dropped (seen 2026-12-22: worlds "opened" and then died after the timeout, nobody could join). Hosts
+   therefore use a WebSocket on the website (wss://<site>/api/lux/host/ws, bytes as binary messages).
+   The port refuses hosts by hanging up without an answer; mod 1.43.21 then goes on to the WebSocket by
+   itself. LUX_HOST_PORT_HOSTS=on allows hosts on the port again (servers without such a filter).
 
    Traffic is counted per world and per hour (table lux_host_traffic) for the admin panel. */
 
@@ -28,7 +31,9 @@ const DOMAIN = (process.env.LUX_HOST_DOMAIN || 'host.pluginhub.de').toLowerCase(
 const OPEN_TIMEOUT_MS = 10000;
 const HANDSHAKE_TIMEOUT_MS = 8000;
 const PING_MS = 20000;
-const DEAD_MS = 65000;
+const DEAD_MS = 30000;
+/** A lost host line may come back this long before the world is closed and the players are kicked. */
+const RESUME_MS = 25000;
 const MAX_PLAYERS_PER_WORLD = 50;
 /** Not a possible player name (hyphen), so it never collides with a world. */
 const RELAY_ADDRESS = `lux-relay.${DOMAIN}`;
@@ -117,9 +122,39 @@ function addressOf(name) {
     return `${name}.${DOMAIN}`;
 }
 
+// ---------------------------------------------------------------- server list entry of a running world
+
+/** "INFO" line of the host: checked and cut, or null if it is broken. */
+function parseInfo(base64) {
+    try {
+        const o = JSON.parse(Buffer.from(base64, 'base64').toString('utf8'));
+        const text = (v, max) => String(v == null ? '' : v).slice(0, max);
+        const number = (v, max) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+        return {
+            motd: text(o.motd, 200).split('\n').slice(0, 2).join('\n').replace(/[\u0000-\u0009\u000b-\u001f]/g, ''),
+            version: text(o.version, 32),
+            protocol: Number.isInteger(o.protocol) ? o.protocol : 0, // snapshots are above 2^30
+            slots: number(o.slots, 1000),
+            any: o.any === true // the host accepts other Minecraft versions (ViaFabric)
+        };
+    } catch {
+        return null;
+    }
+}
+
+function onlineStatus(world, hs) {
+    const info = world.info;
+    return {
+        version: { name: info.version || 'Lux Host', protocol: info.any || !info.protocol ? hs.protocol : info.protocol },
+        // the host itself plays too
+        players: { max: info.slots + 1, online: world.hostPlayers + 1 },
+        description: { text: info.motd || `${world.name}'s world` }
+    };
+}
+
 // ---------------------------------------------------------------- the relay
 
-function createRelay({ tokenPlayer, log = () => {} }) {
+function createRelay({ tokenPlayer, log = () => {}, portHosts = process.env.LUX_HOST_PORT_HOSTS === 'on', resumeMs = RESUME_MS }) {
     const worlds = new Map(); // lower name -> world
     const pending = new Map(); // id -> { world, player, buffered, timer }
     const total = { in: 0, out: 0 };
@@ -168,6 +203,7 @@ function createRelay({ tokenPlayer, log = () => {} }) {
 
     function closeWorld(world, reason) {
         if (worlds.get(world.key) === world) worlds.delete(world.key);
+        clearTimeout(world.goneTimer);
         try {
             world.control.end(`BYE ${reason}\n`);
         } catch {
@@ -186,34 +222,47 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         event(`${world.name}: world closed (${reason})`);
     }
 
-    function offline(socket, hs, text) {
-        const json = JSON.stringify({ text, color: 'red' });
+    /** Server list entry: answers the status request and the ping after it, then hangs up. */
+    function sendStatus(socket, hs, buffered, status) {
+        socket.write(packet(0, mcString(JSON.stringify(status))));
+        let buf = buffered.slice(hs.end); // status request, maybe already the ping
+        const read = (d) => {
+            buf = Buffer.concat([buf, d]);
+            try {
+                for (;;) {
+                    const len = readVarInt(buf, 0);
+                    if (!len || buf.length < len.pos + len.value) return;
+                    const id = readVarInt(buf, len.pos);
+                    if (id.value === 1) {
+                        socket.end(packet(1, buf.slice(id.pos, id.pos + 8)));
+                        return;
+                    }
+                    buf = buf.slice(len.pos + len.value);
+                }
+            } catch {
+                socket.destroy();
+            }
+        };
+        socket.on('data', read);
+        read(Buffer.alloc(0));
+        socket.resume();
+        setTimeout(() => socket.destroy(), 5000).unref();
+    }
+
+    function offline(socket, hs, buffered, text) {
         if (hs.nextState === 1) {
-            const status = JSON.stringify({
+            sendStatus(socket, hs, buffered, {
                 version: { name: 'Lux Host', protocol: hs.protocol },
                 players: { max: 0, online: 0 },
                 description: { text: 'Lux Host World\n', color: 'gold', extra: [{ text, color: 'red' }] }
             });
-            socket.write(packet(0, mcString(status)));
-            // answer the ping (packet 1) and close
-            socket.once('data', (d) => {
-                try {
-                    const len = readVarInt(d, 0);
-                    const id = readVarInt(d, len.pos);
-                    if (id.value === 1) socket.write(packet(1, d.slice(id.pos, id.pos + 8)));
-                } catch {
-                    // ignore
-                }
-                socket.end();
-            });
-            setTimeout(() => socket.destroy(), 3000).unref();
         } else {
-            socket.end(packet(0, mcString(json)));
+            socket.end(packet(0, mcString(JSON.stringify({ text, color: 'red' }))));
         }
     }
 
     function handleControl(socket, line, rest, via) {
-        const [, token, version] = line.split(' ');
+        const [, token, version, session] = line.split(' ');
         socket.pause();
         Promise.resolve(tokenPlayer(token)).then((player) => {
             if (!player || !player.name) {
@@ -223,19 +272,30 @@ function createRelay({ tokenPlayer, log = () => {} }) {
             }
             const key = player.name.toLowerCase();
             const old = worlds.get(key);
-            if (old) closeWorld(old, 'replaced');
-            const world = {
-                key, name: player.name, uuid: player.uuid, control: socket, players: new Set(), version: version || '?',
-                via, since: Date.now(), seen: Date.now(), bytesIn: 0, bytesOut: 0, hostPlayers: 0
+            const resumed = !!(old && session && old.session === session);
+            if (old && !resumed) closeWorld(old, 'replaced');
+            const world = resumed ? old : {
+                key, name: player.name, uuid: player.uuid, players: new Set(), version: version || '?', session,
+                since: Date.now(), bytesIn: 0, bytesOut: 0, hostPlayers: 0, info: null
             };
+            if (resumed) {
+                clearTimeout(world.goneTimer);
+                world.goneTimer = null;
+                world.control.destroy(); // no longer the world's line, see gone()
+            }
+            world.control = socket;
+            world.via = via;
+            world.seen = Date.now();
             worlds.set(key, world);
             peaks();
             socket.write(`OK ${addressOf(key)}\n`);
-            event(`${player.name}: world opened (${via}, mod ${world.version})`);
+            event(`${player.name}: ${resumed ? 'host reconnected' : 'world opened'} (${via}, mod ${world.version})`);
             let buf = rest.toString('utf8');
             const onLine = (l) => {
+                if (world.control !== socket) return;
                 world.seen = Date.now();
                 if (l.startsWith('PLAYERS ')) world.hostPlayers = Number(l.slice(8)) || 0;
+                if (l.startsWith('INFO ')) world.info = parseInfo(l.slice(5)) || world.info;
                 if (l === 'STOP') closeWorld(world, 'stopped');
             };
             socket.on('data', (d) => {
@@ -248,7 +308,14 @@ function createRelay({ tokenPlayer, log = () => {} }) {
                 if (buf.length > 4096) buf = '';
             });
             const gone = () => {
-                if (worlds.get(key) === world) closeWorld(world, 'host left');
+                if (worlds.get(key) !== world || world.control !== socket || world.goneTimer) return;
+                if (!world.session) {
+                    closeWorld(world, 'host left');
+                    return;
+                }
+                event(`${world.name}: connection to the host lost, waiting for it to come back`);
+                world.goneTimer = setTimeout(() => closeWorld(world, 'host left'), resumeMs);
+                world.goneTimer.unref();
             };
             socket.on('close', gone);
             socket.on('error', gone);
@@ -308,11 +375,15 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         const name = nameFromAddress(hs.address);
         const world = name ? worlds.get(name) : null;
         if (!world) {
-            offline(socket, hs, name ? 'This world is not online right now.' : 'Unknown address.');
+            offline(socket, hs, buffered, name ? 'This world is not online right now.' : 'Unknown address.');
+            return;
+        }
+        if (hs.nextState === 1 && world.info) {
+            sendStatus(socket, hs, buffered, onlineStatus(world, hs));
             return;
         }
         if (world.players.size >= MAX_PLAYERS_PER_WORLD) {
-            offline(socket, hs, 'This world is full.');
+            offline(socket, hs, buffered, 'This world is full.');
             return;
         }
         socket.pause();
@@ -320,7 +391,7 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         const timer = setTimeout(() => {
             pending.delete(id);
             event(`${world.name}: a player could not join, the host opened no data connection`);
-            offline(socket, hs, 'The host is not responding.');
+            offline(socket, hs, buffered, 'The host is not responding.');
         }, OPEN_TIMEOUT_MS);
         pending.set(id, { world, player: socket, buffered, timer });
         world.control.write(`OPEN ${id}\n`);
@@ -354,6 +425,10 @@ function createRelay({ tokenPlayer, log = () => {} }) {
                     }
                     clearTimeout(timer);
                     socket.off('data', onData);
+                    if (!portHosts && via !== 'WebSocket') {
+                        socket.destroy(); // the mod goes on to the WebSocket
+                        return;
+                    }
                     const line = buf.slice(0, nl).toString('utf8').trim();
                     const rest = buf.slice(nl + 1);
                     if (line.startsWith('LUXH')) handleControl(socket, line, rest, wrapped ? `${via}, Minecraft login` : via);
@@ -449,6 +524,11 @@ function createRelay({ tokenPlayer, log = () => {} }) {
         rate: () => rate,
         total: () => ({ ...total }),
         events: () => [...events].reverse(),
+        /** What the host told about its world ({ version, protocol, any, ... }), or null. */
+        info: (name) => {
+            const w = worlds.get(String(name).toLowerCase());
+            return w ? w.info : null;
+        },
         worlds: () => [...worlds.values()].map((w) => ({
             name: w.name, address: addressOf(w.key), players: w.players.size, reportedPlayers: w.hostPlayers,
             bytesIn: w.bytesIn, bytesOut: w.bytesOut, since: w.since, version: w.version, via: w.via

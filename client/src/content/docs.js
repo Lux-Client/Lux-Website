@@ -144,12 +144,12 @@ Codes expire after a few days. Create a new one if your friend needs it later.`,
 
 ### Supported versions
 
-Fabric on Minecraft **1.20.1, 1.21.1, 1.21.8, 1.21.11, 26.1, 26.2 and 26.3**. The current list is always on the [Lux Client page](/client).
+Fabric on Minecraft **1.8.9, 1.20.1, 1.21.1, 1.21.8, 1.21.11, 26.1, 26.2 and 26.3**. The current list is always on the [Lux Client page](/client).
 
 ### Installing it
 
 - **In the Lux Launcher**: open the **Client** tab, pick a version and press Play. The mod comes included and is kept up to date. Instances you create yourself do not get the mod.
-- **By hand, in any launcher**: download the jar for your Minecraft version on the [Lux Client page](/client), install the Fabric Loader and Fabric API, and put the jar into the instance's \`mods\` folder. Updates are manual this way.
+- **By hand, in any launcher**: download the jar for your Minecraft version on the [Lux Client page](/client), install the Fabric Loader and Fabric API, and put the jar into the instance's \`mods\` folder. Updates are manual this way. For 1.8.9 use the Fabric Loader from [Ornithe](https://ornithemc.net/) with Java 17 or newer, without Fabric API.
 - After installing, restart the game.
 
 ### Cosmetics

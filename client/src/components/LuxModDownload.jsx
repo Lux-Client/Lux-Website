@@ -173,11 +173,21 @@ export default function LuxModDownload({ compact = false }) {
         <div className="flex items-start gap-2">
           <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" />
           <span>
-            Needs the{' '}
-            <a href="https://fabricmc.net/use/installer/" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric Loader</a>{' '}
-            and{' '}
-            <a href="https://modrinth.com/mod/fabric-api" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric API</a>
-            {mc ? ` for Minecraft ${mc}` : ''}{mc ? ` (${javaFor(mc)})` : ''}.
+            {mc === '1.8.9' ? (
+              <>
+                Fabric itself starts at Minecraft 1.14, so 1.8.9 needs the{' '}
+                <a href="https://ornithemc.net/" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric Loader from Ornithe</a>
+                {' '}and Java 17 or newer, no Fabric API. The Lux Launcher sets all of this up by itself.
+              </>
+            ) : (
+              <>
+                Needs the{' '}
+                <a href="https://fabricmc.net/use/installer/" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric Loader</a>{' '}
+                and{' '}
+                <a href="https://modrinth.com/mod/fabric-api" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric API</a>
+                {mc ? ` for Minecraft ${mc}` : ''}{mc ? ` (${javaFor(mc)})` : ''}.
+              </>
+            )}
           </span>
         </div>
         <div className="flex items-start gap-2">

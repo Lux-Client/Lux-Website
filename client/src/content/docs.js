@@ -144,7 +144,7 @@ Codes expire after a few days. Create a new one if your friend needs it later.`,
 
 ### Supported versions
 
-Fabric on Minecraft **1.20.1, 1.21.1, 1.21.8, 1.21.11, 26.1, 26.2 and 26.3**. The current list is always on the [Lux Client page](/client).
+Fabric on Minecraft **1.20.1, 1.21.1, 1.21.8, 1.21.11, 26.1, 26.2, 26.3 and 26.4 (also 26.4.1)**. The current list is always on the [Lux Client page](/client).
 
 ### Installing it
 

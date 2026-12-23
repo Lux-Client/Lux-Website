@@ -1483,8 +1483,7 @@ app.get('/api/admin/file-info', ensureAdmin, async (req, res) => {
     if (!file || typeof file !== 'string' || file.includes('..') || file.includes('/') || file.includes('\\')) {
         return res.status(400).json({ error: 'Invalid file parameter' });
     }
-    let filePath = path.join(UPLOAD_DIR, file);
-    if (!fs.existsSync(filePath)) filePath = path.join(__dirname, 'public/uploads', file);
+    const filePath = path.join(UPLOAD_DIR, file);
     try {
         const stat = await fs.promises.stat(filePath);
         if (!stat.isFile()) return res.status(404).json({ error: 'File not found' });
@@ -1924,14 +1923,10 @@ const adminPublicPath = fs.existsSync(path.join(__dirname, 'public'))
     : path.join(__dirname, 'news-admin/public');
 
 const uploadPath = UPLOAD_DIR;
-const legacyUploadPath = path.resolve(__dirname, 'public/uploads');
 
 console.log(`[Static] Serving website from: ${websitePath ? path.resolve(websitePath) : '(none)'}`);
 console.log(`[Static] Serving admin from: ${path.resolve(adminPublicPath)}`);
 console.log(`[Static] Serving uploads from: ${uploadPath}`);
-if (legacyUploadPath !== uploadPath) {
-    console.log(`[Static] Legacy uploads fallback from: ${legacyUploadPath}`);
-}
 
 const staticOptions = {
     dotfiles: 'deny',
@@ -1968,14 +1963,7 @@ const uploadStaticOptions = {
     }
 };
 
-const adopted = require('./server/storage/legacyUploads').adoptLegacyUploads(legacyUploadPath, uploadPath);
-if (adopted) console.log(`[Static] Copied ${adopted} old upload(s) from the repo into ${uploadPath}`);
-
 app.use('/uploads', express.static(uploadPath, uploadStaticOptions));
-
-if (legacyUploadPath !== uploadPath) {
-    app.use('/uploads', express.static(legacyUploadPath, uploadStaticOptions));
-}
 
 const clientDistPath = path.resolve(__dirname, 'client', 'dist');
 app.use(express.static(clientDistPath, staticOptions));

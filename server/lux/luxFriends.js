@@ -22,7 +22,10 @@
      both), voice messages (max 5 min, IMA ADPCM, see voice format below), read ticks, "typing...",
      own status (online / away / do not disturb / invisible), who may send requests (everyone,
      friends of friends, nobody), at most MAX_INCOMING open requests per player, spam checks and
-     reports (admin inbox under /admin/friend-reports). */
+     reports (admin inbox under /admin/friend-reports).
+   - Reactions (fixed set REACTIONS, both players can react to every message) and replies
+     (replyTo = message id; the quote is looked up when a message is read, so an edited or deleted
+     original changes in the quote too). Old mods ignore both fields. */
 
 const modNotify = require('../services/modNotify');
 const crypto = require('crypto');
@@ -46,6 +49,10 @@ const REPORT_REASONS = ['spam', 'harassment', 'inappropriate', 'scam', 'other'];
 const REPORTS_PER_DAY = 10;
 const TYPING_MS = 6000;
 const MAX_TEXT = 500;
+// Same ids as the pictures in the mod (textures/gui/emoji) and the launcher (assets/reactions).
+const REACTIONS = ['up', 'down', 'heart', 'laugh', 'wow', 'sad', 'angry', 'party',
+    'fire', 'eyes', 'check', 'cross', 'pray', 'skull', 'cool', 'wave'];
+const QUOTE_TEXT = 160;
 const PAGE = 50;
 const KEEP_MESSAGES_MS = 180 * 86400000;
 const UUID_RE = /^[0-9a-f]{32}$/;
@@ -244,6 +251,19 @@ async function createFriendTables(connection) {
     // Edited messages carry the time of the last edit (0 = never), voice messages their file.
     await connection.query('ALTER TABLE lux_messages ADD COLUMN IF NOT EXISTS edited_at BIGINT NOT NULL DEFAULT 0');
     await connection.query('ALTER TABLE lux_messages ADD COLUMN IF NOT EXISTS voice TEXT');
+    // Replies, and the last change that is not an edit (reaction, quoted message edited or deleted).
+    await connection.query('ALTER TABLE lux_messages ADD COLUMN IF NOT EXISTS reply_to INTEGER');
+    await connection.query('ALTER TABLE lux_messages ADD COLUMN IF NOT EXISTS changed_at BIGINT NOT NULL DEFAULT 0');
+    await connection.query('CREATE INDEX IF NOT EXISTS idx_lux_messages_reply ON lux_messages(reply_to)');
+    await connection.query(`
+        CREATE TABLE IF NOT EXISTS lux_message_reactions (
+            message_id INTEGER NOT NULL,
+            uuid VARCHAR(32) NOT NULL,
+            emoji VARCHAR(12) NOT NULL,
+            created_at BIGINT NOT NULL DEFAULT 0,
+            PRIMARY KEY (message_id, uuid, emoji)
+        )
+    `);
     // Deleted messages: only the id stays (a few days), so the other side removes it too.
     await connection.query(`
         CREATE TABLE IF NOT EXISTS lux_message_deletes (
@@ -723,6 +743,62 @@ function attachFriends(router, ctx) {
         return out;
     }
 
+    /** What a reply shows of the message it answers. */
+    function quoteOut(m, me) {
+        const o = messageOut(m, me);
+        const out = { id: o.id, from: o.from, mine: o.mine, kind: o.kind, text: '' };
+        if (o.kind === 'invite') out.text = o.server || '';
+        else if (o.voice) {
+            out.kind = 'voice';
+            out.ms = o.voice.ms;
+        } else if (o.images) {
+            out.kind = 'image';
+            out.text = o.caption;
+            out.images = o.images.length;
+            out.image = o.images[0].id;
+        } else out.text = o.text || '';
+        out.text = out.text.slice(0, QUOTE_TEXT);
+        return out;
+    }
+
+    /** Messages as the clients get them, with quotes and reactions. */
+    async function messagesOut(rows, me) {
+        if (!rows.length) return [];
+        const list = rows.map((m) => messageOut(m, me));
+        const ids = list.map((m) => m.id);
+        const [reactions] = await pool.query(
+            `SELECT message_id, uuid, emoji FROM lux_message_reactions WHERE message_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at ASC`, ids
+        );
+        const byMessage = new Map();
+        for (const r of reactions) {
+            const id = Number(r.message_id);
+            if (!byMessage.has(id)) byMessage.set(id, new Map());
+            const emojis = byMessage.get(id);
+            const e = emojis.get(r.emoji) || { emoji: r.emoji, count: 0, mine: false };
+            e.count++;
+            if (r.uuid === me) e.mine = true;
+            emojis.set(r.emoji, e);
+        }
+        const replyIds = [...new Set(rows.map((m) => Number(m.reply_to) || 0).filter((id) => id > 0))];
+        const quoted = new Map();
+        if (replyIds.length) {
+            const [found] = await pool.query(`SELECT * FROM lux_messages WHERE id IN (${replyIds.map(() => '?').join(',')})`, replyIds);
+            for (const m of found) quoted.set(Number(m.id), m);
+        }
+        rows.forEach((m, i) => {
+            const emojis = byMessage.get(list[i].id);
+            if (emojis) list[i].reactions = [...emojis.values()];
+            const replyTo = Number(m.reply_to) || 0;
+            if (replyTo) {
+                const q = quoted.get(replyTo);
+                list[i].reply = q ? quoteOut(q, me) : { id: replyTo, deleted: true };
+            }
+        });
+        return list;
+    }
+
+    const oneOut = async (m, me) => (await messagesOut([m], me))[0];
+
     // ------------------------------------------------------------------ overview + heartbeat
 
     router.get('/friends', wrap(async (req, res) => {
@@ -841,7 +917,7 @@ function attachFriends(router, ctx) {
             const [rows] = await pool.query(
                 'SELECT * FROM lux_messages WHERE to_uuid = ? AND id > ? ORDER BY id ASC LIMIT 50', [p.uuid, since]
             );
-            messages = rows.map((m) => messageOut(m, p.uuid));
+            messages = await messagesOut(rows, p.uuid);
         }
         const [[reqCount]] = await pool.query('SELECT COUNT(*) AS n FROM lux_friend_requests WHERE to_uuid = ?', [p.uuid]);
         const [[unread]] = await pool.query('SELECT COUNT(*) AS n FROM lux_messages WHERE to_uuid = ? AND read = FALSE', [p.uuid]);
@@ -1028,8 +1104,21 @@ function attachFriends(router, ctx) {
         sql += ` ORDER BY id DESC LIMIT ${PAGE}`;
         const [rows] = await pool.query(sql, params);
         await pool.query('UPDATE lux_messages SET read = TRUE WHERE to_uuid = ? AND from_uuid = ? AND read = FALSE', [me.uuid, other]);
-        res.json({ messages: rows.reverse().map((m) => messageOut(m, me.uuid)), more: rows.length === PAGE });
+        res.json({ messages: await messagesOut(rows.reverse(), me.uuid), more: rows.length === PAGE });
     }));
+
+    /** The message a new one answers (must be from the same chat), or null. */
+    async function replyTarget(raw, me, other) {
+        if (raw === undefined || raw === null) return null;
+        const id = Number(raw);
+        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) throw new HttpError(400, 'Invalid reply.');
+        const [rows] = await pool.query(
+            'SELECT id FROM lux_messages WHERE id = ? AND ((from_uuid = ? AND to_uuid = ?) OR (from_uuid = ? AND to_uuid = ?))',
+            [id, me, other, other, me]
+        );
+        if (!rows[0]) throw new HttpError(400, 'The message you are replying to no longer exists.');
+        return id;
+    }
 
     router.post('/friends/messages/:uuid', messageLimiter, wrap(async (req, res) => {
         const { me, other } = await requireChat(req);
@@ -1072,13 +1161,14 @@ function attachFriends(router, ctx) {
             }
             voice = { id: voiceId, ms: Number(rows[0].duration_ms), wave };
         }
+        const replyTo = await replyTarget(req.body && req.body.replyTo, me.uuid, other);
         throttle(`msg1:${me.uuid}`, 1000, 1, 'Slow down - one message per second.');
         throttle(`msg:${me.uuid}`, 10 * 1000, 5, 'Too many messages - please wait a moment.');
         throttle(`msgmin:${me.uuid}`, 60 * 1000, 20, 'Too many messages - please wait a moment.');
         if (text) noRepeats(me.uuid, text);
         const [ins] = await pool.query(
-            'INSERT INTO lux_messages (from_uuid, to_uuid, kind, body, images, voice, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *',
-            [me.uuid, other, 'text', text, images.length ? JSON.stringify(images) : null, voice ? JSON.stringify(voice) : null, now()]
+            'INSERT INTO lux_messages (from_uuid, to_uuid, kind, body, images, voice, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *',
+            [me.uuid, other, 'text', text, images.length ? JSON.stringify(images) : null, voice ? JSON.stringify(voice) : null, replyTo, now()]
         );
         const msg = ins.rows[0];
         typing.delete(`${me.uuid}>${other}`);
@@ -1091,7 +1181,7 @@ function attachFriends(router, ctx) {
                 [Number(msg.id), other, me.uuid, ...ids]
             );
         }
-        res.json({ success: true, message: messageOut(msg, me.uuid) });
+        res.json({ success: true, message: await oneOut(msg, me.uuid) });
     }));
 
     // ------------------------------------------------------------------ edit, delete, typing, read state
@@ -1115,11 +1205,44 @@ function attachFriends(router, ctx) {
         const text = cleanText(req.body && req.body.text);
         if (text.length > MAX_TEXT) throw new HttpError(400, `At most ${MAX_TEXT} characters.`);
         if (!text && !parseImages(m.images).length) throw new HttpError(400, 'Empty message - delete it instead.');
-        if (text === (m.body || '')) return res.json({ success: true, message: messageOut(m, me.uuid) });
+        if (text === (m.body || '')) return res.json({ success: true, message: await oneOut(m, me.uuid) });
         throttle(`edit:${me.uuid}`, 60 * 1000, 15, 'Too many edits - please wait a moment.');
         await pool.query('UPDATE lux_messages SET body = ?, edited_at = ? WHERE id = ?', [text, now(), Number(m.id)]);
+        await touchReplies([Number(m.id)]);
         const [rows] = await pool.query('SELECT * FROM lux_messages WHERE id = ?', [Number(m.id)]);
-        res.json({ success: true, message: messageOut(rows[0], me.uuid) });
+        res.json({ success: true, message: await oneOut(rows[0], me.uuid) });
+    }));
+
+    /** Replies quote these messages: both sides load the replies again. */
+    async function touchReplies(ids) {
+        await pool.query(`UPDATE lux_messages SET changed_at = ? WHERE reply_to IN (${ids.map(() => '?').join(',')})`, [now(), ...ids]);
+    }
+
+    /** Adds (on: true) or removes (on: false) one own reaction to a message of the chat. */
+    router.post('/friends/message/:id/react', limiter(90), wrap(async (req, res) => {
+        const me = await requireSocial(req);
+        const id = Number(req.params.id);
+        if (!Number.isInteger(id) || id <= 0 || id > 2147483647) throw new HttpError(400, 'Invalid message.');
+        const emoji = req.body && req.body.emoji;
+        if (!REACTIONS.includes(emoji)) throw new HttpError(400, 'Unknown reaction.');
+        if (typeof req.body.on !== 'boolean') throw new HttpError(400, 'on must be true or false.');
+        const [rows] = await pool.query('SELECT * FROM lux_messages WHERE id = ?', [id]);
+        const m = rows[0];
+        if (!m || (m.from_uuid !== me.uuid && m.to_uuid !== me.uuid)) throw new HttpError(404, 'Message not found.');
+        const other = m.from_uuid === me.uuid ? m.to_uuid : m.from_uuid;
+        if (!(await areFriends(me.uuid, other))) throw new HttpError(403, 'You can only write to friends.');
+        throttle(`react:${me.uuid}`, 60 * 1000, 40, 'Too many reactions - please wait a moment.');
+        if (req.body.on) {
+            await pool.query(
+                `INSERT INTO lux_message_reactions (message_id, uuid, emoji, created_at) VALUES (?, ?, ?, ?)
+                 ON CONFLICT (message_id, uuid, emoji) DO NOTHING RETURNING message_id`,
+                [id, me.uuid, emoji, now()]
+            );
+        } else {
+            await pool.query('DELETE FROM lux_message_reactions WHERE message_id = ? AND uuid = ? AND emoji = ?', [id, me.uuid, emoji]);
+        }
+        await pool.query('UPDATE lux_messages SET changed_at = ? WHERE id = ?', [now(), id]);
+        res.json({ success: true, message: await oneOut(m, me.uuid) });
     }));
 
     router.post('/friends/message/:id/delete', messageLimiter, wrap(async (req, res) => {
@@ -1139,7 +1262,9 @@ function attachFriends(router, ctx) {
         if (keys.length) await getStorage().remove(keys).catch(() => {});
         if (imgs.length) await pool.query(`DELETE FROM lux_chat_images WHERE message_id IN (${marks})`, ids);
         if (voices.length) await pool.query(`DELETE FROM lux_chat_voice WHERE message_id IN (${marks})`, ids);
+        await pool.query(`DELETE FROM lux_message_reactions WHERE message_id IN (${marks})`, ids);
         await pool.query(`DELETE FROM lux_messages WHERE id IN (${marks})`, ids);
+        await touchReplies(ids);
         for (const m of list) {
             const [a, b] = pair(m.from_uuid, m.to_uuid);
             await pool.query(
@@ -1160,7 +1285,7 @@ function attachFriends(router, ctx) {
     /**
      * What changed in an open chat (both clients ask every few seconds while a chat is open):
      *   ?after=<newest message id the client has>&changes=<"now" of the last answer>&seen=1
-     * Answer: new messages (both directions), edited messages and deleted ids since `changes`,
+     * Answer: new messages (both directions), edited messages (also new reactions) and deleted ids since `changes`,
      * whether the friend is typing, up to which of my messages the friend has read, and `now`.
      * seen=1 marks the friend's messages as read (the chat is on screen).
      */
@@ -1179,15 +1304,15 @@ function attachFriends(router, ctx) {
         let messages = [];
         if (Number.isInteger(after) && after >= 0) {
             const [rows] = await pool.query(`SELECT * FROM lux_messages WHERE ${pairSql} AND id > ? ORDER BY id ASC LIMIT ${PAGE}`, [...pairArgs, after]);
-            messages = rows.map((m) => messageOut(m, me.uuid));
+            messages = await messagesOut(rows, me.uuid);
         }
         let edited = [];
         let deleted = [];
         if (Number.isFinite(since) && since > 0) {
             // 3 s overlap: an edit in the same millisecond as the last answer is not lost (applying twice is harmless).
             const from = since - 3000;
-            const [rows] = await pool.query(`SELECT * FROM lux_messages WHERE ${pairSql} AND edited_at > ? ORDER BY id ASC LIMIT 100`, [...pairArgs, from]);
-            edited = rows.map((m) => messageOut(m, me.uuid));
+            const [rows] = await pool.query(`SELECT * FROM lux_messages WHERE ${pairSql} AND (edited_at > ? OR changed_at > ?) ORDER BY id ASC LIMIT 100`, [...pairArgs, from, from]);
+            edited = await messagesOut(rows, me.uuid);
             const [a, b] = pair(me.uuid, other);
             const [dels] = await pool.query('SELECT message_id FROM lux_message_deletes WHERE a_uuid = ? AND b_uuid = ? AND created_at > ?', [a, b, from]);
             deleted = dels.map((d) => Number(d.message_id));
@@ -1435,7 +1560,7 @@ function attachFriends(router, ctx) {
             'INSERT INTO lux_messages (from_uuid, to_uuid, kind, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING *',
             [me.uuid, other, 'invite', body, now()]
         );
-        res.json({ success: true, message: messageOut(ins.rows[0], me.uuid) });
+        res.json({ success: true, message: await oneOut(ins.rows[0], me.uuid) });
     }));
 
     // ------------------------------------------------------------------ admin
@@ -1591,6 +1716,7 @@ function attachFriends(router, ctx) {
         for (const [k, v] of counted) if (v.at < t - ONLINE_MS) counted.delete(k);
         try {
             await pool.query('DELETE FROM lux_messages WHERE created_at < ?', [t - KEEP_MESSAGES_MS]);
+            await pool.query('DELETE FROM lux_message_reactions WHERE message_id NOT IN (SELECT id FROM lux_messages)');
         } catch {
             // next round
         }

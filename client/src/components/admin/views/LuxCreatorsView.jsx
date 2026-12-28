@@ -39,9 +39,9 @@ const LINKS = [
 ]
 
 /** How this partner looks on the public page /partners. */
-function PageEdit({ c, items, onDone, onCancel }) {
+function PageEdit({ c, onDone, onCancel }) {
   const toast = useToast()
-  const [f, setF] = useState({ show: true, bio: '', items: [], ...c.page, links: { ...(c.page?.links || {}) }, order: String(c.page?.order || 0) })
+  const [f, setF] = useState({ show: true, bio: '', ...c.page, links: { ...(c.page?.links || {}) }, order: String(c.page?.order || 0) })
   const save = async () => {
     try {
       await call(`/api/lux/admin/creators/${c.id}`, { method: 'PUT', body: { page: { ...f, order: Number(f.order) || 0 } } })
@@ -58,9 +58,7 @@ function PageEdit({ c, items, onDone, onCancel }) {
           <Field key={id} label={label}><TextInput value={f.links[id] || ''} placeholder={ph} onChange={v => setF(p => ({ ...p, links: { ...p.links, [id]: v } }))} /></Field>
         ))}
       </div>
-      <Field label="Cosmetics on the figure" hint="Empty = what the partner is wearing in the game right now.">
-        <ItemPicker items={items.filter(i => i.item.startsWith('cosmetic:'))} value={f.items} onChange={v => setF(p => ({ ...p, items: v }))} />
-      </Field>
+      <p className="text-xs text-white/40">The page shows the skin and cape the partner is wearing and all partner cosmetics from "Edit"{(c.items || []).length ? ` (${c.items.length} right now)` : '. None are assigned yet'}.</p>
       <Field label="Position" hint="Smaller numbers come first. Same number = the older partner first."><TextInput value={f.order} onChange={v => setF(p => ({ ...p, order: v.replace(/[^0-9-]/g, '').slice(0, 5) }))} /></Field>
       <div className="flex justify-end gap-2"><Button onClick={onCancel}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></div>
     </div>
@@ -212,7 +210,7 @@ export default function LuxCreatorsView() {
       </Panel>
 
       <Modal open={Boolean(page)} onClose={() => setPage(null)} title={page ? `Partners page: ${page.name}` : ''} width="max-w-xl">
-        {page && <PageEdit c={page} items={items} onCancel={() => setPage(null)} onDone={() => { setPage(null); load() }} />}
+        {page && <PageEdit c={page} onCancel={() => setPage(null)} onDone={() => { setPage(null); load() }} />}
       </Modal>
       <Modal open={Boolean(edit)} onClose={() => setEdit(null)} title={edit ? `Creator ${edit.name}` : ''} width="max-w-xl">
         {edit && <CreatorEdit c={edit} items={items} onCancel={() => setEdit(null)} onDone={() => { setEdit(null); load() }} />}

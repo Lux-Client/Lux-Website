@@ -631,7 +631,13 @@ function attachStore(router, ctx) {
         res.json({ success: true, ...adminView() });
     }));
 
-    return { offer, currentPrices, shopExtras, version, spend, refund, load, getSetting, setSetting, bundleView };
+    /** Bundles that are for sale right now. */
+    async function activeBundles(t = now()) {
+        await load();
+        return state.bundles.filter((b) => b.active && (!b.startsAt || b.startsAt <= t) && (!b.endsAt || b.endsAt > t));
+    }
+
+    return { activeBundles, offer, currentPrices, shopExtras, version, spend, refund, load, getSetting, setSetting, bundleView };
 }
 
 module.exports = { attachStore, createStoreTables };

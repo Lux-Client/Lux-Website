@@ -1727,31 +1727,24 @@ function createLuxRouter(options = {}) {
         onPurchase: (player, item, unbound) => creators.onPurchase(player, item, unbound),
         bumpRev
     });
-    /** What these players wear right now (only owned things) and their approved cape picture. */
-    async function wornBy(uuids) {
+    /** The approved cape these players are wearing right now: { image, id, name }. */
+    async function capesOf(uuids) {
         const out = new Map();
         if (!uuids.length) return out;
-        await loadPrices();
-        const [rows] = await pool.query(`SELECT uuid, cape, cosmetics FROM lux_players WHERE uuid IN (${uuids.map(() => '?').join(',')})`, uuids);
+        const [rows] = await pool.query(`SELECT uuid, cape FROM lux_players WHERE uuid IN (${uuids.map(() => '?').join(',')})`, uuids);
         const capes = rows.map((r) => parse(r.cape));
         const approved = await approvedHashes(capes.filter((c) => c && (c.type === 'image' || c.type === 'painted') && c.hash).map((c) => c.hash));
         for (let i = 0; i < rows.length; i++) {
-            let worn = {};
-            try {
-                worn = cleanCosmetics(parse(rows[i].cosmetics), await ownedSet(rows[i].uuid)) || {};
-            } catch {
-                // broken entry: show nothing
-            }
             const cape = publicCape(capes[i], approved);
-            out.set(rows[i].uuid, {
-                items: Object.values(worn).map((e) => `cosmetic:${e.id}`),
-                cape: cape && cape.hash && approved.has(cape.hash) ? `/api/lux/images/${cape.hash}.png` : null
-            });
+            if (!cape || !cape.hash || !approved.has(cape.hash)) continue;
+            // a cape from the marketplace has a name and a page of its own
+            const [market] = cape.market ? await pool.query("SELECT id, title FROM lux_capes WHERE id = ? AND status = 'approved'", [cape.market]) : [[]];
+            out.set(rows[i].uuid, { image: `/api/lux/images/${cape.hash}.png`, id: market[0] ? Number(market[0].id) : null, name: market[0] ? market[0].title : null });
         }
         return out;
     }
     creators = attachCreators(router, {
-        wornBy,
+        capesOf,
         requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, resetStats,
         bumpRev: (uuid) => bumpRev([uuid]),
         ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },

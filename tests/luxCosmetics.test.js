@@ -808,22 +808,36 @@ async function main() {
             const [dave] = await h.pool.query('SELECT credits FROM lux_players WHERE uuid = ?', [DAVE]);
             assert.strictEqual(Number(dave[0].credits), Math.floor(price / 10), 'creator gets 10 % once');
             assert.strictEqual((await poll()).body.welcome, undefined, 'nothing more to show');
-            // partners page: what the partner wears, or what the admin picked
+            // partners page: all partner cosmetics from the admin panel, not what is worn
             await h.pool.query('INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, 0, ?, 0) RETURNING uuid', [DAVE, 'cosmetic:crown', 'admin']);
             await h.pool.query('UPDATE lux_players SET cosmetics = ? WHERE uuid = ?', [JSON.stringify({ head: { id: 'crown' }, wings: { id: 'angel_wings' } }), DAVE]);
             const partners = async () => (await h.request({ url: '/api/lux/partners' })).body.partners.find((x) => x.name === 'Dave');
             const p1 = await partners();
             assert.strictEqual(p1.code, 'DAVE');
-            assert.deepStrictEqual(p1.cosmetics.map((x) => x.id), ['crown'], 'only what it owns');
+            assert.deepStrictEqual(p1.items, [], 'worn cosmetics are not shown');
+            assert.strictEqual(p1.bundle, null);
             assert.ok(!('uuid' in p1));
             const daveId = (await h.request({ url: '/api/lux/admin/creators' })).body.creators.find((x) => x.code === 'DAVE').id;
             const page = (body) => h.request({ method: 'PUT', url: `/api/lux/admin/creators/${daveId}`, body: { page: body } });
             for (const bad of ['https://evil.example/x', 'javascript:alert(1)', 'https://twitch.tv.evil.example/', 'https://twitch.tv@evil.example/']) {
                 assert.strictEqual((await page({ links: { twitch: bad } })).status, 400, bad);
             }
-            assert.strictEqual((await page({ bio: 'Hi', links: { twitch: 'twitch.tv/dave' }, items: [dear] })).status, 200);
+            assert.strictEqual((await page({ bio: 'Hi', links: { twitch: 'twitch.tv/dave' } })).status, 200);
+            const op = ['shield', 'trail', 'kill', 'hit'].map((k) => `cosmetic:${k}_partner_op`);
+            assert.strictEqual((await h.request({ method: 'PUT', url: `/api/lux/admin/creators/${daveId}`, body: { items: op } })).status, 200);
             const p2 = await partners();
-            assert.deepStrictEqual([p2.bio, p2.links, p2.cosmetics.map((x) => `cosmetic:${x.id}`)], ['Hi', { twitch: 'https://twitch.tv/dave' }, [dear]]);
+            assert.deepStrictEqual([p2.bio, p2.links, p2.items.map((x) => x.item)], ['Hi', { twitch: 'https://twitch.tv/dave' }, op]);
+            assert.strictEqual(p2.items[0].name, 'OP Partner Shield');
+            assert.strictEqual(p2.bundle, 'ItzLeoBTW Bundle');
+            // the cape it wears right now, but only an approved one
+            const hash = 'ab'.repeat(32);
+            const boss = (await h.pool.query('SELECT id FROM users LIMIT 1'))[0][0].id;
+            const [cape] = await h.pool.query("INSERT INTO lux_capes (user_id, title, image_hash, status) VALUES (?, 'Sunset', ?, 'approved') RETURNING id", [boss, hash]);
+            await h.pool.query('UPDATE lux_players SET cape = ? WHERE uuid = ?', [JSON.stringify({ type: 'image', hash, market: cape[0] ? cape[0].id : cape.insertId }), DAVE]);
+            assert.strictEqual((await partners()).cape, null, 'not approved');
+            await h.pool.query("INSERT INTO lux_cape_images (hash, width, height, status) VALUES (?, 64, 32, 'approved') RETURNING hash", [hash]);
+            const worn = (await partners()).cape;
+            assert.deepStrictEqual([worn.image, worn.name], [`/api/lux/images/${hash}.png`, 'Sunset']);
             await page({ show: false });
             assert.strictEqual(await partners(), undefined, 'hidden');
             h.setSessionUser(null);

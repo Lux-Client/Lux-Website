@@ -48,7 +48,7 @@ const OVERLAY_NAMES = [
     'Rotating banner', 'Pop-in every 2 minutes', 'Download card', 'Minimal'
 ];
 
-const PAGE_DEFAULTS = { show: true, bio: '', links: {}, items: [], order: 0 };
+const PAGE_DEFAULTS = { show: true, bio: '', links: {}, order: 0 };
 /** Links a partner can have, and the only hosts they may point to. */
 const LINK_HOSTS = {
     twitch: ['twitch.tv'],
@@ -119,7 +119,7 @@ async function createCreatorTables(connection) {
             PRIMARY KEY (creator_id, milestone)
         )
     `);
-    // How the partner is shown on /partners (JSON): { show, bio, links, items, order }
+    // How the partner is shown on /partners (JSON): { show, bio, links, order }
     await connection.query('ALTER TABLE lux_creators ADD COLUMN IF NOT EXISTS page TEXT');
     // Welcome gift: one row per account, from its first creator code ever. start_play_ms = its playtime back then.
     await connection.query(`
@@ -150,7 +150,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 const color = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
 
-/** ctx: { requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, bumpRev, resetStats, pendingPlay, ownedSet, wornBy } */
+/** ctx: { requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, bumpRev, resetStats, pendingPlay, ownedSet, capesOf } */
 function attachCreators(router, ctx) {
     const { requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store } = ctx;
     const now = () => Date.now();
@@ -358,21 +358,24 @@ function attachCreators(router, ctx) {
     // ------------------------------------------------------------------ partners page (public)
     router.get('/partners', wrap(async (req, res) => {
         const [rows] = await pool.query(
-            `SELECT c.uuid, c.code, c.page, c.created_at, p.name FROM lux_creators c JOIN lux_players p ON p.uuid = c.uuid
+            `SELECT c.uuid, c.code, c.items, c.page, c.created_at, p.name FROM lux_creators c JOIN lux_players p ON p.uuid = c.uuid
              WHERE c.active = TRUE AND p.partner = TRUE ORDER BY c.id`
         );
         const shown = rows.map((c) => ({ ...c, view: pageOf(c) })).filter((c) => c.view.show !== false);
         shown.sort((a, b) => (Number(a.view.order) || 0) - (Number(b.view.order) || 0) || Number(a.created_at) - Number(b.created_at));
-        const worn = await ctx.wornBy(shown.map((c) => c.uuid));
+        const capes = await ctx.capesOf(shown.map((c) => c.uuid));
+        const bundles = await ctx.store.activeBundles();
         res.set('Cache-Control', 'public, max-age=60');
         res.json({
             partners: shown.map((c) => {
-                const w = worn.get(c.uuid) || { items: [], cape: null };
-                // chosen in the admin panel, otherwise what the partner wears in the game right now
-                const items = c.view.items.length ? c.view.items : w.items;
+                const items = parse(c.items, []);
+                const bundle = bundles.find((b) => b.items.length > 1 && b.items.every((i) => items.includes(i)));
                 return {
-                    name: c.name, code: c.code, bio: c.view.bio, links: c.view.links, cape: w.cape,
-                    cosmetics: items.map((i) => ({ id: i.replace(/^cosmetic:/, ''), name: shop.itemName(i) }))
+                    name: c.name, code: c.code, bio: c.view.bio, links: c.view.links,
+                    cape: capes.get(c.uuid) || null,
+                    // its own partner cosmetics (admin: Creators > Edit), whether it wears them or not
+                    items: items.map((i) => ({ item: i, name: shop.itemName(i), category: shop.category(i) })),
+                    bundle: bundle ? bundle.name : null
                 };
             })
         });
@@ -624,12 +627,8 @@ function attachCreators(router, ctx) {
                 if (!link) throw new HttpError(400, `The ${kind} link has to be a link to ${LINK_HOSTS[kind].join(' or ')}.`);
                 links[kind] = link;
             }
-            const items = (Array.isArray(v.items) ? v.items : []).map(String);
-            if (items.length > 10 || !items.every((i) => shop.ITEM_RE.test(i) && i.startsWith('cosmetic:'))) {
-                throw new HttpError(400, 'Partners page: at most 10 cosmetics (no emotes or name styles).');
-            }
             const page = {
-                show: v.show !== false, bio: String(v.bio || '').trim().slice(0, 400), links, items,
+                show: v.show !== false, bio: String(v.bio || '').trim().slice(0, 400), links,
                 order: Math.max(-1000, Math.min(1000, Math.round(Number(v.order) || 0)))
             };
             await pool.query('UPDATE lux_creators SET page = ? WHERE id = ?', [JSON.stringify(page), id]);

@@ -5,14 +5,7 @@ const content = `## Imprint
 
 ## Contact
 
-- Email: info@pluginhub.de
-
-## Responsible for content according to Section 55 Abs. 2 RStV
-
-John Doe  
-Sample Street 1  
-12345 Sample City  
-Germany`
+- Email: info@pluginhub.de`
 
 export default function Imprint() {
   return (

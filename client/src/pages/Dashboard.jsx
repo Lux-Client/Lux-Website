@@ -261,7 +261,7 @@ export default function Dashboard() {
 
               <div className="border-t border-white/5 p-3">
                 <a
-                  href="https://pluginhub.de/discord.html"
+                  href="https://discord.com/invite/zkduHszK2e"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center justify-center gap-2 rounded-xl border border-white/8 bg-white/4 py-2.5 text-xs font-semibold text-white/50 transition-colors hover:bg-white/8 hover:text-white"

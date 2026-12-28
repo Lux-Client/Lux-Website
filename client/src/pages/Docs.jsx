@@ -103,7 +103,7 @@ export default function Docs() {
           <p className="mb-5 text-sm text-white/40">Can't find what you're looking for? Ask on Discord or open an issue.</p>
           <div className="flex flex-wrap gap-3">
             <a
-              href="https://pluginhub.de/discord.html"
+              href="https://discord.com/invite/zkduHszK2e"
               target="_blank"
               rel="noopener noreferrer"
               className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-black transition hover:bg-primary-light"

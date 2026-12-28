@@ -20,8 +20,8 @@ const COLUMNS = [
     links: [
       { label: 'Documentation', to: '/docs' },
       { label: 'GitHub', href: 'https://github.com/Lux-Client/Lux-Client', external: true },
-      { label: 'Discord', href: 'https://pluginhub.de/discord.html', external: true },
-      { label: 'Support', href: 'https://pluginhub.de/discord.html', external: true },
+      { label: 'Discord', href: 'https://discord.com/invite/zkduHszK2e', external: true },
+      { label: 'Support', href: 'https://discord.com/invite/zkduHszK2e', external: true },
     ],
   },
   {
@@ -84,7 +84,7 @@ export default function Footer() {
                   <Github className="h-3.5 w-3.5" />
                 </a>
                 <a
-                  href="https://pluginhub.de/discord.html"
+                  href="https://discord.com/invite/zkduHszK2e"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/8 bg-white/4 text-white/40 transition-all hover:border-white/14 hover:bg-white/8 hover:text-white"

@@ -80,7 +80,7 @@ export default function Maintenance() {
         </p>
 
         <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-          <a href="https://pluginhub.de/discord.html" target="_blank" rel="noopener noreferrer" className="rounded-2xl border border-white/10 bg-white/5 px-8 py-4 font-bold text-white transition hover:bg-white/10">
+          <a href="https://discord.com/invite/zkduHszK2e" target="_blank" rel="noopener noreferrer" className="rounded-2xl border border-white/10 bg-white/5 px-8 py-4 font-bold text-white transition hover:bg-white/10">
             Join Discord
           </a>
           <button onClick={() => navigate('/')} className="rounded-2xl bg-primary px-8 py-4 font-black text-black transition hover:bg-primary-dark">

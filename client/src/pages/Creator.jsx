@@ -379,7 +379,7 @@ export default function Creator() {
         )}
         {auth.loggedIn && creators && creators.length > 0 && <Dashboard creators={creators} section={section} />}
         {auth.loggedIn && creators && creators.length === 0 && <SupportCard />}
-        <p className="text-center text-xs text-gray-500">Want to become a Lux Partner? Write to us on <a href="https://pluginhub.de/discord.html" target="_blank" rel="noreferrer" className="text-gray-300 hover:text-white">Discord</a>.</p>
+        <p className="text-center text-xs text-gray-500">Want to become a Lux Partner? Write to us on <a href="https://discord.com/invite/zkduHszK2e" target="_blank" rel="noreferrer" className="text-gray-300 hover:text-white">Discord</a>.</p>
       </main>
     </PageShell>
   )

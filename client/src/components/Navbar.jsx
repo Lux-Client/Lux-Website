@@ -11,7 +11,7 @@ const NAV_LINKS = [
   { to: '/capes', label: 'Capes' },
   { to: '/leaderboard', label: 'Leaderboard' },
   { to: '/docs', label: 'Docs' },
-  { href: 'https://pluginhub.de/discord.html', label: 'Support', external: true },
+  { href: 'https://discord.com/invite/zkduHszK2e', label: 'Support', external: true },
 ]
 
 export default function Navbar({ onDownload }) {

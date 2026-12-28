@@ -249,7 +249,7 @@ Use [Forgot password](/forgot-password). If you lost your 2FA device, sign in wi
 
 ### Still stuck?
 
-Ask in the [Discord](https://pluginhub.de/discord.html) or open an issue on [GitHub](https://github.com/Lux-Client/Lux-Client/issues).`,
+Ask in the [Discord](https://discord.com/invite/zkduHszK2e) or open an issue on [GitHub](https://github.com/Lux-Client/Lux-Client/issues).`,
   },
   {
     id: 'faq',

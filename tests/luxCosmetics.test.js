@@ -751,6 +751,94 @@ async function main() {
         }
     });
 
+    await test('welcome gift: first creator code ever, 2 hours, one free cosmetic, 10 % for the creator', async () => {
+        const realNow = Date.now;
+        let clock = realNow();
+        Date.now = () => clock;
+        try {
+            const ERIN = 'e1'.repeat(16);
+            const DAVE = 'd1'.repeat(16);
+            h.setSessionUser(admin);
+            for (const [uuid, name] of [[ERIN, 'Erin'], [DAVE, 'Dave']]) {
+                await h.pool.query('INSERT INTO lux_players (uuid, name, last_seen, credits, playtime_ms) VALUES (?, ?, ?, 0, 7200000) RETURNING uuid', [uuid, name, clock]);
+            }
+            const token = 'ab'.repeat(32);
+            await h.pool.query('INSERT INTO lux_tokens (token_hash, uuid, expires) VALUES (?, ?, ?) RETURNING uuid',
+                [require('crypto').createHash('sha256').update(token).digest('hex'), ERIN, clock + 86400000 * 30]);
+            const mk = await h.request({ method: 'PUT', url: '/api/lux/admin/creators/partner', body: { player: 'Dave' } });
+            assert.strictEqual(mk.status, 200, JSON.stringify(mk.body));
+            const free = (item) => h.request({ method: 'POST', url: '/api/lux/creator-code/free-item', token, body: { item } });
+            const poll = () => h.request({ method: 'POST', url: '/api/lux/live', token, body: { uuids: [ERIN], playing: true } });
+            const view = async () => (await h.request({ url: '/api/lux/shop', token })).body;
+            const shop0 = await view();
+            assert.strictEqual(shop0.welcome, null);
+            const [dear, price] = Object.entries(shop0.prices).filter(([k]) => k.startsWith('cosmetic:')).sort((a, b) => b[1] - a[1])[0];
+            assert.strictEqual((await free(dear)).status, 400, 'no code yet');
+            const set = await h.request({ method: 'POST', url: '/api/lux/creator-code', token, body: { code: 'dave' } });
+            assert.strictEqual(set.status, 200, JSON.stringify(set.body));
+            assert.strictEqual(set.body.welcomeStarted, true);
+            // the two hours it had played before do not count
+            assert.deepStrictEqual(set.body.welcome, { needMs: 7200000, playedMs: 0, ready: false, claimed: false });
+            const again = await h.request({ method: 'POST', url: '/api/lux/creator-code', token, body: { code: 'dave' } });
+            assert.strictEqual(again.body.welcomeStarted, false, 'only the first time');
+            assert.strictEqual((await free(dear)).status, 400, 'not played yet');
+            let last = await poll();
+            assert.strictEqual(last.body.welcome.ready, false);
+            for (let i = 0; i < 3; i++) {
+                clock += 20000;
+                last = await poll();
+            }
+            assert.ok(last.body.welcome.playedMs >= 40000 && last.body.welcome.playedMs <= 60000, JSON.stringify(last.body.welcome));
+            await h.pool.query('UPDATE lux_players SET playtime_ms = playtime_ms + ? WHERE uuid = ?', [7200000 - 70000, ERIN]);
+            clock += 25000;
+            last = await poll();
+            clock += 25000;
+            last = await poll();
+            assert.strictEqual(last.body.welcome.ready, true);
+            assert.strictEqual((await free('cosmetic:nope_nope')).status, 404);
+            assert.strictEqual((await free('name:bold')).status, 404);
+            const both = await Promise.all([free(dear), free(dear)]);
+            assert.ok(both.some((r) => r.status === 200), JSON.stringify(both.map((r) => r.body)));
+            const after = await view();
+            assert.ok(after.owned.includes(dear));
+            assert.strictEqual(after.credits, 0, 'costs nothing');
+            assert.strictEqual(after.welcome.claimed, true);
+            const other = Object.keys(shop0.prices).find((k) => k.startsWith('cosmetic:') && !after.owned.includes(k));
+            assert.strictEqual((await free(other)).status, 400, 'only one');
+            const [dave] = await h.pool.query('SELECT credits FROM lux_players WHERE uuid = ?', [DAVE]);
+            assert.strictEqual(Number(dave[0].credits), Math.floor(price / 10), 'creator gets 10 % once');
+            assert.strictEqual((await poll()).body.welcome, undefined, 'nothing more to show');
+            // partners page: what the partner wears, or what the admin picked
+            await h.pool.query('INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, 0, ?, 0) RETURNING uuid', [DAVE, 'cosmetic:crown', 'admin']);
+            await h.pool.query('UPDATE lux_players SET cosmetics = ? WHERE uuid = ?', [JSON.stringify({ head: { id: 'crown' }, wings: { id: 'angel_wings' } }), DAVE]);
+            const partners = async () => (await h.request({ url: '/api/lux/partners' })).body.partners.find((x) => x.name === 'Dave');
+            const p1 = await partners();
+            assert.strictEqual(p1.code, 'DAVE');
+            assert.deepStrictEqual(p1.cosmetics.map((x) => x.id), ['crown'], 'only what it owns');
+            assert.ok(!('uuid' in p1));
+            const daveId = (await h.request({ url: '/api/lux/admin/creators' })).body.creators.find((x) => x.code === 'DAVE').id;
+            const page = (body) => h.request({ method: 'PUT', url: `/api/lux/admin/creators/${daveId}`, body: { page: body } });
+            for (const bad of ['https://evil.example/x', 'javascript:alert(1)', 'https://twitch.tv.evil.example/', 'https://twitch.tv@evil.example/']) {
+                assert.strictEqual((await page({ links: { twitch: bad } })).status, 400, bad);
+            }
+            assert.strictEqual((await page({ bio: 'Hi', links: { twitch: 'twitch.tv/dave' }, items: [dear] })).status, 200);
+            const p2 = await partners();
+            assert.deepStrictEqual([p2.bio, p2.links, p2.cosmetics.map((x) => `cosmetic:${x.id}`)], ['Hi', { twitch: 'https://twitch.tv/dave' }, [dear]]);
+            await page({ show: false });
+            assert.strictEqual(await partners(), undefined, 'hidden');
+            h.setSessionUser(null);
+            assert.ok([401, 403].includes((await page({ show: true })).status), 'admins only');
+            h.setSessionUser(admin);
+            // no second gift with a new code
+            await h.request({ method: 'DELETE', url: '/api/lux/creator-code', token });
+            const later = await h.request({ method: 'POST', url: '/api/lux/creator-code', token, body: { code: 'dave' } });
+            assert.strictEqual(later.body.welcomeStarted, false);
+            assert.strictEqual(later.body.welcome.claimed, true);
+        } finally {
+            Date.now = realNow;
+        }
+    });
+
     await test('creator codes: partner, one code, 14 days, commission, milestones, overlays', async () => {
         const realNow = Date.now;
         let clock = realNow();

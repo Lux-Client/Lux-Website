@@ -37,6 +37,11 @@ function CopyButton({ text, label = 'Copy' }) {
   )
 }
 
+const hours = ms => {
+  const h = ms / 3600000
+  return Number.isInteger(h) ? `${h} hour${h === 1 ? '' : 's'}` : `${Math.round(ms / 60000)} minutes`
+}
+
 function SupportCard() {
   const [players, setPlayers] = useState(null)
   const [codes, setCodes] = useState({})
@@ -62,6 +67,7 @@ function SupportCard() {
       <h2 className="flex items-center gap-2 text-xl font-black text-white"><Heart className="h-5 w-5 text-primary" /> Support a creator</h2>
       <p className="mt-2 text-sm text-gray-400">
         Enter the creator code of your favourite streamer. Part of the Lux Coins you spend in the shop goes to them - it costs you nothing extra.
+        With your very first code you also get one cosmetic of your choice for free after playing for a while.
         Only one code can be active. It runs out after 14 days, then you can enter it again (or another one).
       </p>
       {players === null && <p className="mt-6 text-gray-500">Loading...</p>}
@@ -80,6 +86,13 @@ function SupportCard() {
                 <button type="button" onClick={() => remove(p.uuid)} className="ml-auto inline-flex items-center gap-1 text-xs text-gray-500 hover:text-red-300"><X className="h-3.5 w-3.5" /> Remove</button>
               </div>
             ) : <p className="mt-2 text-sm text-gray-500">No creator code active.</p>}
+            {p.welcome && !p.welcome.claimed && (
+              <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm text-gray-200">
+                {p.welcome.ready
+                  ? <><b className="text-primary">Your free cosmetic is ready!</b> Open the Lux shop in the game and pick any one you like.</>
+                  : <><b className="text-primary">Free cosmetic:</b> play {hours(p.welcome.needMs)} with the Lux Client and pick any cosmetic from the shop for free. Played so far: {Math.floor(p.welcome.playedMs / 60000)} of {Math.round(p.welcome.needMs / 60000)} minutes.</>}
+              </p>
+            )}
             <div className="mt-3 flex gap-2">
               <input
                 value={codes[p.uuid] || ''}

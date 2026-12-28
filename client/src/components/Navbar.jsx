@@ -9,7 +9,8 @@ const NAV_LINKS = [
   { to: '/client', label: 'Lux Client' },
   { to: '/extensions', label: 'Extensions' },
   { to: '/capes', label: 'Capes' },
-  { to: '/leaderboard', label: 'Leaderboard' },
+  { to: '/partners', label: 'Partners' },
+  { to: '/leaderboard', label: 'Leaderboard', wide: true },
   { to: '/docs', label: 'Docs' },
   { href: 'https://discord.com/invite/zkduHszK2e', label: 'Support', external: true },
 ]
@@ -46,7 +47,7 @@ export default function Navbar({ onDownload }) {
     return (
       <Link
         to={item.to}
-        className={`relative text-sm font-medium transition-colors group ${active ? 'text-white' : 'text-white/50 hover:text-white'}`}
+        className={`relative text-sm font-medium transition-colors group ${item.wide ? 'hidden xl:inline' : ''} ${active ? 'text-white' : 'text-white/50 hover:text-white'}`}
       >
         {item.label}
         <span className={`absolute -bottom-0.5 left-0 h-px bg-primary transition-all duration-300 ${active ? 'w-full' : 'w-0 group-hover:w-full'}`} />
@@ -83,7 +84,7 @@ export default function Navbar({ onDownload }) {
           </Link>
 
           {/* Desktop nav */}
-          <div className="hidden items-center gap-7 md:flex">
+          <div className="hidden items-center gap-4 md:flex xl:gap-5">
             {NAV_LINKS.map(item => <NavLink key={item.label} item={item} />)}
           </div>
 

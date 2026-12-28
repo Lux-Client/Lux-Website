@@ -12,6 +12,12 @@
    - Milestones count different players who bought something with the code. Reaching one
      generates redeem codes (coins or the partner's own cosmetics) that the creator can give
      away in the stream; they show up in the creator dashboard.
+   - Welcome gift: the very first creator code a Minecraft account enters starts a counter. After
+     welcomeMinutes (default 120) of playtime with the Lux Client the player may pick ONE cosmetic
+     or emote from the shop for free, whatever it costs. The creator of that first code gets the
+     usual share of its price. Once per account, changing or removing the code does not restart it.
+   - Partners page (/partners): every active partner with its skin, cape and cosmetics. Text, links,
+     order and the cosmetics shown are edited in the admin panel (lux_creators.page).
    - OBS overlays: /api/lux/overlay/<code>/<1-8> is a browser source page (transparent
      background) with 8 designs that keep moving (spinning glow ring around the real Lux logo,
      flowing colours, shine, sparks). Text, colours and position come from the creator's saved
@@ -28,6 +34,7 @@ const DEFAULTS = {
     days: 14,
     commission: 10,
     monthlyCap: 10000,
+    welcomeMinutes: 120,
     milestones: [
         { id: 'm10', buyers: 10, count: 20, credits: 300, partnerItem: null },
         { id: 'm25', buyers: 25, count: 10, credits: 0, partnerItem: 0 },
@@ -40,6 +47,30 @@ const OVERLAY_NAMES = [
     'Corner card', 'Bottom bar', 'Lux Partner badge', 'Ticker',
     'Rotating banner', 'Pop-in every 2 minutes', 'Download card', 'Minimal'
 ];
+
+const PAGE_DEFAULTS = { show: true, bio: '', links: {}, items: [], order: 0 };
+/** Links a partner can have, and the only hosts they may point to. */
+const LINK_HOSTS = {
+    twitch: ['twitch.tv'],
+    youtube: ['youtube.com', 'youtu.be'],
+    tiktok: ['tiktok.com'],
+    discord: ['discord.gg', 'discord.com'],
+    instagram: ['instagram.com'],
+    x: ['x.com', 'twitter.com']
+};
+/** Clean https link or null. */
+function cleanLink(kind, v) {
+    let url;
+    try {
+        url = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    } catch {
+        return null;
+    }
+    const host = url.hostname.toLowerCase().replace(/^(www|m)\./, '');
+    if (!LINK_HOSTS[kind].includes(host) || url.username || url.port) return null;
+    url.protocol = 'https:';
+    return url.toString().slice(0, 200);
+}
 
 async function createCreatorTables(connection) {
     await connection.query(`
@@ -88,6 +119,20 @@ async function createCreatorTables(connection) {
             PRIMARY KEY (creator_id, milestone)
         )
     `);
+    // How the partner is shown on /partners (JSON): { show, bio, links, items, order }
+    await connection.query('ALTER TABLE lux_creators ADD COLUMN IF NOT EXISTS page TEXT');
+    // Welcome gift: one row per account, from its first creator code ever. start_play_ms = its playtime back then.
+    await connection.query(`
+        CREATE TABLE IF NOT EXISTS lux_creator_welcome (
+            uuid VARCHAR(32) PRIMARY KEY,
+            creator_id INTEGER NOT NULL,
+            started_at BIGINT NOT NULL DEFAULT 0,
+            start_play_ms BIGINT NOT NULL DEFAULT 0,
+            claimed_at BIGINT,
+            item VARCHAR(80),
+            price INTEGER
+        )
+    `);
 }
 
 function parse(text, fallback) {
@@ -105,7 +150,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const js = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
 const color = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d);
 
-/** ctx: { requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, bumpRev, resetStats } */
+/** ctx: { requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, bumpRev, resetStats, pendingPlay, ownedSet, wornBy } */
 function attachCreators(router, ctx) {
     const { requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store } = ctx;
     const now = () => Date.now();
@@ -144,7 +189,80 @@ function attachCreators(router, ctx) {
              ON CONFLICT (uuid) DO UPDATE SET creator_id = EXCLUDED.creator_id, set_at = EXCLUDED.set_at, expires_at = EXCLUDED.expires_at RETURNING uuid`,
             [player.uuid, c.id, t, expires]
         );
-        return { code: c.code, creator: c.name, since: t, expiresAt: expires };
+        const first = await startWelcome(player.uuid, c.id);
+        return { active: { code: c.code, creator: c.name, since: t, expiresAt: expires }, welcomeStarted: first, welcome: await welcomeView(player.uuid) };
+    }
+
+    // ------------------------------------------------------------------ welcome gift
+    const pending = (uuid) => (ctx.pendingPlay ? ctx.pendingPlay(uuid) : 0);
+    /** /live asks every 1.5 s, so the answer is kept for a moment. uuid -> { view, until } */
+    const welcomeCache = new Map();
+
+    /** Starts the counter for the first creator code of an account. true = it really was the first one. */
+    async function startWelcome(uuid, creatorId) {
+        const [had] = await pool.query('SELECT uuid FROM lux_creator_welcome WHERE uuid = ?', [uuid]);
+        if (had.length) return false;
+        const [rows] = await pool.query('SELECT playtime_ms FROM lux_players WHERE uuid = ?', [uuid]);
+        const played = Number((rows[0] && rows[0].playtime_ms) || 0) + pending(uuid);
+        await pool.query(
+            'INSERT INTO lux_creator_welcome (uuid, creator_id, started_at, start_play_ms) VALUES (?, ?, ?, ?) ON CONFLICT (uuid) DO NOTHING RETURNING uuid',
+            [uuid, creatorId, now(), played]
+        );
+        welcomeCache.delete(uuid);
+        return true;
+    }
+
+    /** { needMs, playedMs, ready, claimed } or null (never entered a creator code). */
+    async function welcomeView(uuid) {
+        const [rows] = await pool.query(
+            'SELECT w.*, p.playtime_ms FROM lux_creator_welcome w JOIN lux_players p ON p.uuid = w.uuid WHERE w.uuid = ?', [uuid]
+        );
+        const w = rows[0];
+        if (!w) return null;
+        const needMs = Math.max(1, Number((await settings()).welcomeMinutes) || DEFAULTS.welcomeMinutes) * 60000;
+        const playedMs = Math.max(0, Math.min(needMs, Number(w.playtime_ms || 0) + pending(uuid) - Number(w.start_play_ms)));
+        const claimed = w.claimed_at !== null && w.claimed_at !== undefined;
+        return { needMs, playedMs, ready: !claimed && playedMs >= needMs, claimed };
+    }
+
+    /** For /live: only while the gift is still open (null = nothing to show). */
+    async function welcomeLive(uuid) {
+        const t = now();
+        const c = welcomeCache.get(uuid);
+        if (c && c.until > t) return c.view;
+        const v = await welcomeView(uuid);
+        const view = v && !v.claimed ? v : null;
+        if (welcomeCache.size > 5000) for (const [k, e] of welcomeCache) if (e.until < t) welcomeCache.delete(k);
+        welcomeCache.set(uuid, { view, until: t + (view ? 20000 : 5 * 60000) });
+        return view;
+    }
+
+    /** The player picks the free cosmetic. */
+    async function claimWelcome(player, item) {
+        const w = await welcomeView(player.uuid);
+        if (!w) throw new HttpError(400, 'Enter a creator code first.');
+        if (w.claimed) throw new HttpError(400, 'You already picked your free cosmetic.');
+        if (!w.ready) throw new HttpError(400, 'You have not played long enough yet.');
+        const owned = await ctx.ownedSet(player.uuid); // also loads the prices
+        const offer = shop.ITEM_RE.test(item) && /^(cosmetic|emote):/.test(item) ? store.offer(item) : null;
+        if (!offer || !(offer.price > 0)) throw new HttpError(404, 'This is not in the shop right now.');
+        if (owned.has(item)) throw new HttpError(400, 'You already own this.');
+        // Atomic: two clicks at the same moment still give only one item.
+        const [upd] = await pool.query(
+            'UPDATE lux_creator_welcome SET claimed_at = ?, item = ?, price = ? WHERE uuid = ? AND claimed_at IS NULL RETURNING creator_id',
+            [now(), item, offer.price, player.uuid]
+        );
+        if (!upd.rows || !upd.rows.length) throw new HttpError(400, 'You already picked your free cosmetic.');
+        welcomeCache.delete(player.uuid);
+        await pool.query(
+            'INSERT INTO lux_owned (uuid, item, price, source, acquired_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT (uuid, item) DO NOTHING RETURNING uuid',
+            [player.uuid, item, 'creator_gift', now()]
+        );
+        if (ctx.resetStats) ctx.resetStats();
+        const [rows] = await pool.query('SELECT * FROM lux_creators WHERE id = ?', [upd.rows[0].creator_id]);
+        if (rows[0] && rows[0].active && rows[0].uuid !== player.uuid) await creditCreator(rows[0], player.uuid, item, offer.price);
+        owned.add(item);
+        return { owned: [...owned], welcome: await welcomeView(player.uuid) };
     }
 
     /** Called after every shop purchase/gift paid with coins. unbound = coins that were not bound daily coins. */
@@ -152,18 +270,21 @@ function attachCreators(router, ctx) {
         if (!(unbound > 0)) return;
         const use = await activeUse(buyer.uuid);
         if (!use || use.creator_uuid === buyer.uuid) return;
-        const s = await settings();
         const [rows] = await pool.query('SELECT * FROM lux_creators WHERE id = ?', [use.creator_id]);
-        const c = rows[0];
-        if (!c) return;
+        if (rows[0]) await creditCreator(rows[0], buyer.uuid, item, unbound);
+    }
+
+    /** The creator's share of one sale (or of the price of a welcome gift), up to the monthly cap. */
+    async function creditCreator(c, buyer, item, amount) {
+        const s = await settings();
         const pct = Number.isInteger(c.commission) ? c.commission : Number(s.commission) || 0;
         const month = T.month(now());
         const earnedMonth = c.month_key === month ? Number(c.earned_month) : 0;
         const cap = Math.max(0, Number(s.monthlyCap) || 0);
-        const commission = Math.max(0, Math.min(Math.floor(unbound * pct / 100), cap - earnedMonth));
+        const commission = Math.max(0, Math.min(Math.floor(amount * pct / 100), cap - earnedMonth));
         await pool.query(
             'INSERT INTO lux_creator_sales (creator_id, buyer, item, spent, commission, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
-            [c.id, buyer.uuid, String(item).slice(0, 80), unbound, commission, now()]
+            [c.id, buyer, String(item).slice(0, 80), amount, commission, now()]
         );
         if (commission > 0) {
             await pool.query('UPDATE lux_creators SET earned_total = earned_total + ?, earned_month = ?, month_key = ? WHERE id = ?',
@@ -232,6 +353,31 @@ function attachCreators(router, ctx) {
         }
     }
 
+    const pageOf = (c) => ({ ...PAGE_DEFAULTS, ...parse(c.page, {}) });
+
+    // ------------------------------------------------------------------ partners page (public)
+    router.get('/partners', wrap(async (req, res) => {
+        const [rows] = await pool.query(
+            `SELECT c.uuid, c.code, c.page, c.created_at, p.name FROM lux_creators c JOIN lux_players p ON p.uuid = c.uuid
+             WHERE c.active = TRUE AND p.partner = TRUE ORDER BY c.id`
+        );
+        const shown = rows.map((c) => ({ ...c, view: pageOf(c) })).filter((c) => c.view.show !== false);
+        shown.sort((a, b) => (Number(a.view.order) || 0) - (Number(b.view.order) || 0) || Number(a.created_at) - Number(b.created_at));
+        const worn = await ctx.wornBy(shown.map((c) => c.uuid));
+        res.set('Cache-Control', 'public, max-age=60');
+        res.json({
+            partners: shown.map((c) => {
+                const w = worn.get(c.uuid) || { items: [], cape: null };
+                // chosen in the admin panel, otherwise what the partner wears in the game right now
+                const items = c.view.items.length ? c.view.items : w.items;
+                return {
+                    name: c.name, code: c.code, bio: c.view.bio, links: c.view.links, cape: w.cape,
+                    cosmetics: items.map((i) => ({ id: i.replace(/^cosmetic:/, ''), name: shop.itemName(i) }))
+                };
+            })
+        });
+    }));
+
     async function creatorView(c, s, withCodes) {
         const t = now();
         const month = T.month(t);
@@ -273,7 +419,7 @@ function attachCreators(router, ctx) {
             monthlyCap: Number(s.monthlyCap), days: Number(s.days),
             supporters: Number(supp[0].n), buyers, purchases: Number(sales[0].n), spent: Number(sales[0].spent),
             earnedTotal: Number(c.earned_total), earnedMonth: c.month_key === month ? Number(c.earned_month) : 0,
-            items: parse(c.items, []), milestones, perDay,
+            items: parse(c.items, []), milestones, perDay, page: pageOf(c),
             overlay: { ...OVERLAY_DEFAULTS, ...parse(c.overlay, {}) },
             overlays: OVERLAY_NAMES.map((name, i) => ({ n: i + 1, name, path: `/api/lux/overlay/${c.code}/${i + 1}` }))
         };
@@ -283,18 +429,24 @@ function attachCreators(router, ctx) {
     router.get('/creator-code', wrap(async (req, res) => {
         const p = await requireMod(req);
         const [own] = await pool.query('SELECT code FROM lux_creators WHERE uuid = ? AND active = TRUE', [p.uuid]);
-        res.json({ active: useView(await activeUse(p.uuid)), ownCode: own[0] ? own[0].code : null, partner: Boolean(p.partner) });
+        res.json({ active: useView(await activeUse(p.uuid)), ownCode: own[0] ? own[0].code : null, partner: Boolean(p.partner),
+            welcome: await welcomeView(p.uuid) });
     }));
 
     router.post('/creator-code', wrap(async (req, res) => {
         const p = await requireMod(req);
-        res.json({ ok: true, active: await setCode(p, req.body && req.body.code) });
+        res.json({ ok: true, ...(await setCode(p, req.body && req.body.code)) });
     }));
 
     router.delete('/creator-code', wrap(async (req, res) => {
         const p = await requireMod(req);
         await pool.query('DELETE FROM lux_creator_uses WHERE uuid = ?', [p.uuid]);
         res.json({ ok: true, active: null });
+    }));
+
+    router.post('/creator-code/free-item', wrap(async (req, res) => {
+        const p = await requireMod(req);
+        res.json({ ok: true, ...(await claimWelcome(p, String((req.body && req.body.item) || ''))) });
     }));
 
     // ------------------------------------------------------------------ website
@@ -309,14 +461,14 @@ function attachCreators(router, ctx) {
         const user = requireWeb(req);
         const [rows] = await pool.query('SELECT * FROM lux_players WHERE user_id = ? ORDER BY last_seen DESC', [user.id]);
         const out = [];
-        for (const p of rows) out.push({ uuid: p.uuid, name: p.name, active: useView(await activeUse(p.uuid)) });
+        for (const p of rows) out.push({ uuid: p.uuid, name: p.name, active: useView(await activeUse(p.uuid)), welcome: await welcomeView(p.uuid) });
         res.json({ players: out });
     }));
 
     router.post('/account/creator-code', wrap(async (req, res) => {
         const user = requireWeb(req);
         const p = await linked(user, req.body && req.body.uuid);
-        res.json({ ok: true, active: await setCode(p, req.body && req.body.code) });
+        res.json({ ok: true, ...(await setCode(p, req.body && req.body.code)) });
     }));
 
     router.delete('/account/creator-code/:uuid', wrap(async (req, res) => {
@@ -462,6 +614,26 @@ function attachCreators(router, ctx) {
             const [pl] = await pool.query('SELECT partner FROM lux_players WHERE uuid = ?', [rows[0].uuid]);
             if (pl[0] && pl[0].partner) await grantPartnerItems(rows[0].uuid, items);
         }
+        if (b.page !== undefined) {
+            const v = b.page && typeof b.page === 'object' ? b.page : {};
+            const links = {};
+            for (const kind of Object.keys(LINK_HOSTS)) {
+                const raw = String((v.links && v.links[kind]) || '').trim();
+                if (!raw) continue;
+                const link = cleanLink(kind, raw);
+                if (!link) throw new HttpError(400, `The ${kind} link has to be a link to ${LINK_HOSTS[kind].join(' or ')}.`);
+                links[kind] = link;
+            }
+            const items = (Array.isArray(v.items) ? v.items : []).map(String);
+            if (items.length > 10 || !items.every((i) => shop.ITEM_RE.test(i) && i.startsWith('cosmetic:'))) {
+                throw new HttpError(400, 'Partners page: at most 10 cosmetics (no emotes or name styles).');
+            }
+            const page = {
+                show: v.show !== false, bio: String(v.bio || '').trim().slice(0, 400), links, items,
+                order: Math.max(-1000, Math.min(1000, Math.round(Number(v.order) || 0)))
+            };
+            await pool.query('UPDATE lux_creators SET page = ? WHERE id = ?', [JSON.stringify(page), id]);
+        }
         if (b.active !== undefined) await pool.query('UPDATE lux_creators SET active = ? WHERE id = ?', [b.active === true, id]);
         await audit(admin, 'lux_creator.update', 'lux_creator', id, JSON.stringify(b).slice(0, 300));
         res.json({ success: true });
@@ -475,11 +647,13 @@ function attachCreators(router, ctx) {
         const okM = (m) => m && /^[a-z0-9_-]{1,20}$/i.test(String(m.id)) && isInt(m.buyers, 1, 1000000) && isInt(m.count, 1, 200)
             && isInt(m.credits || 0, 0, 100000) && (m.partnerItem === null || m.partnerItem === undefined || m.partnerItem === 'all' || isInt(m.partnerItem, 0, 9))
             && (m.items === undefined || (Array.isArray(m.items) && m.items.length <= 10 && m.items.every((i) => typeof i === 'string' && /^[a-z]+:[a-z0-9_]{1,64}$/.test(i))));
-        if (!isInt(b.days, 1, 365) || !isInt(b.commission, 0, 50) || !isInt(b.monthlyCap, 0, 10000000) || ms.length > 20 || !ms.every(okM)) {
+        if (!isInt(b.days, 1, 365) || !isInt(b.commission, 0, 50) || !isInt(b.monthlyCap, 0, 10000000)
+            || (b.welcomeMinutes !== undefined && !isInt(b.welcomeMinutes, 1, 100000)) || ms.length > 20 || !ms.every(okM)) {
             throw new HttpError(400, 'Invalid settings.');
         }
         const value = {
             days: b.days, commission: b.commission, monthlyCap: b.monthlyCap,
+            welcomeMinutes: b.welcomeMinutes === undefined ? (await settings()).welcomeMinutes : b.welcomeMinutes,
             milestones: ms.map((m) => ({ id: String(m.id), buyers: m.buyers, count: m.count, credits: m.credits || 0,
                 partnerItem: Number.isInteger(m.partnerItem) || m.partnerItem === 'all' ? m.partnerItem : null,
                 items: Array.isArray(m.items) ? m.items : [] }))
@@ -489,7 +663,7 @@ function attachCreators(router, ctx) {
         res.json({ success: true, settings: value });
     }));
 
-    return { onPurchase, activeUse, setCode, DEFAULTS };
+    return { onPurchase, activeUse, setCode, welcomeView, welcomeLive, DEFAULTS };
 }
 
 /* ---------------------------------------------------------------- OBS overlays

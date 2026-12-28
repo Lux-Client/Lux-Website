@@ -995,14 +995,18 @@ function createLuxRouter(options = {}) {
         }
         // Playtime: newer mods say whether they are in a world; older ones only send other players there.
         const playing = req.body && (req.body.playing === true || (req.body.playing === undefined && uuids.length > 1));
+        let welcome = null;
         if (playing) {
             const me = await liveUuid(req);
-            if (me) countPlaytime(me, t);
+            if (me) {
+                countPlaytime(me, t);
+                welcome = await creators.welcomeLive(me); // free cosmetic after the first creator code
+            }
         }
         await loadPrices();
         res.set('Cache-Control', 'no-store');
         // shop: changes with prices, rotation, limited windows, bundles and at 00:00 UTC (new daily shop)
-        res.json({ players: out, now: t, shop: Math.max(prices.version, await store.version()), aliases });
+        res.json({ players: out, now: t, shop: Math.max(prices.version, await store.version()), aliases, ...(welcome ? { welcome } : {}) });
     }));
 
     // ------------------------------------------------------------------ mod: Lux Credits shop
@@ -1031,7 +1035,8 @@ function createLuxRouter(options = {}) {
             version: Math.max(prices.version, await store.version()), owned: [...owned],
             freeShop: Boolean(p.free_shop_at), ...stats, ...extras,
             wishlist: await wishlist(p.uuid),
-            creatorCode: active ? { code: active.code, creator: active.name, expiresAt: Number(active.expires_at) } : null
+            creatorCode: active ? { code: active.code, creator: active.name, expiresAt: Number(active.expires_at) } : null,
+            welcome: await creators.welcomeView(p.uuid)
         });
     }));
 
@@ -1722,9 +1727,35 @@ function createLuxRouter(options = {}) {
         onPurchase: (player, item, unbound) => creators.onPurchase(player, item, unbound),
         bumpRev
     });
+    /** What these players wear right now (only owned things) and their approved cape picture. */
+    async function wornBy(uuids) {
+        const out = new Map();
+        if (!uuids.length) return out;
+        await loadPrices();
+        const [rows] = await pool.query(`SELECT uuid, cape, cosmetics FROM lux_players WHERE uuid IN (${uuids.map(() => '?').join(',')})`, uuids);
+        const capes = rows.map((r) => parse(r.cape));
+        const approved = await approvedHashes(capes.filter((c) => c && (c.type === 'image' || c.type === 'painted') && c.hash).map((c) => c.hash));
+        for (let i = 0; i < rows.length; i++) {
+            let worn = {};
+            try {
+                worn = cleanCosmetics(parse(rows[i].cosmetics), await ownedSet(rows[i].uuid)) || {};
+            } catch {
+                // broken entry: show nothing
+            }
+            const cape = publicCape(capes[i], approved);
+            out.set(rows[i].uuid, {
+                items: Object.values(worn).map((e) => `cosmetic:${e.id}`),
+                cape: cape && cape.hash && approved.has(cape.hash) ? `/api/lux/images/${cape.hash}.png` : null
+            });
+        }
+        return out;
+    }
     creators = attachCreators(router, {
+        wornBy,
         requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, resetStats,
-        bumpRev: (uuid) => bumpRev([uuid])
+        bumpRev: (uuid) => bumpRev([uuid]),
+        ownedSet: async (uuid) => { await loadPrices(); return ownedSet(uuid); },
+        pendingPlay: (uuid) => (playtime.get(uuid) || { pending: 0 }).pending
     });
     const daily = attachDaily(router, {
         requireMod, requireWeb, requireAdmin, audit, wrap, HttpError, store, logCredits, resetStats,

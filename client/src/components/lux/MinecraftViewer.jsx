@@ -327,7 +327,7 @@ function loadImage(src) {
  * skin: Bild-URL (Standard: Steve über die Lux-API), slim: schmale Arme, cape: Bild-URL,
  * cosmetic: Cosmetic-ID, emote: Emote-ID, autoRotate: dreht sich langsam.
  */
-export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim = false, cape = null, cosmetic = null,
+export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim = false, cape = null, cosmetic = null, cosmetics = null, zoom = true,
   emote = null, autoRotate = true, className = '', onState }) {
   const mount = useRef(null)
   const api = useRef(null)
@@ -353,6 +353,8 @@ export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.target.set(0, 19, 0)
     controls.enablePan = false
+    controls.enableZoom = zoom
+    if (!zoom) renderer.domElement.style.touchAction = 'pan-y' // auf dem Handy weiter scrollen können
     controls.minDistance = 25
     controls.maxDistance = 140
     controls.autoRotate = autoRotate
@@ -424,7 +426,7 @@ export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim
     }
     buildBody(false)
 
-    const state = { cosmetic: null, frames: [], seconds: 2, emote: null, props: [], start: performance.now() }
+    const state = { load: 0, sets: [], emote: null, props: [], start: performance.now() }
 
     const resize = () => {
       const w = el.clientWidth || 300
@@ -472,9 +474,10 @@ export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim
         parts.rightArm.rotation.x = Math.sin(t * 1.34) * 0.05
         parts.leftArm.rotation.x = -Math.sin(t * 1.34) * 0.05
       }
-      if (state.frames.length > 1) {
-        const i = Math.floor((t % state.seconds) / state.seconds * state.frames.length)
-        state.frames.forEach((g, k) => { g.visible = k === i })
+      for (const { frames, seconds } of state.sets) {
+        if (frames.length < 2) continue
+        const i = Math.floor((t % seconds) / seconds * frames.length)
+        frames.forEach((g, k) => { g.visible = k === i })
       }
       controls.update()
       renderer.render(scene, camera)
@@ -516,32 +519,39 @@ export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim
           capeGroup.visible = false
         }
       },
-      async setCosmetic(id) {
-        for (const g of state.frames) clearGroup(g)
-        state.frames = []
-        if (!id) return
-        const [index, data] = await Promise.all([loadCosmeticIndex(), loadCosmetic(id)])
-        const info = index.cosmetics[id]
-        if (!info) return
-        // Flügel, Rucksäcke & Co. sieht man von hinten besser
-        if (['wings', 'back', 'tail'].includes(info.slot)) {
-          camera.position.set(-30, 30, 74)
-          controls.update()
-        }
-        const holder = info.part === 'HEAD' ? parts.head : info.part === 'BODY' ? parts.body : model
-        state.seconds = data.seconds || 2
-        state.frames = data.frames.map(quads => {
-          const g = new THREE.Group()
-          if (info.part === 'COMPANION') g.position.set(15, 24, -3)
-          if (info.part === 'ITEM') {
-            g.position.set(-15, 15, -2)
-            g.scale.setScalar(0.75)
+      /** Eins oder mehrere Cosmetics gleichzeitig. single = Kamera dreht für Flügel & Co. nach hinten. */
+      async setCosmetics(ids, single) {
+        const load = ++state.load
+        for (const set of state.sets) for (const g of set.frames) clearGroup(g)
+        state.sets = []
+        if (!ids.length) return
+        const index = await loadCosmeticIndex()
+        const loaded = await Promise.all(ids.map(id => loadCosmetic(id).catch(e => { if (single) throw e; return null })))
+        if (load !== state.load || !api.current) return // inzwischen etwas anderes gewählt
+        ids.forEach((id, n) => {
+          const info = index.cosmetics[id]
+          const data = loaded[n]
+          if (!info || !data) return
+          // Flügel, Rucksäcke & Co. sieht man von hinten besser
+          if (single && ['wings', 'back', 'tail'].includes(info.slot)) {
+            camera.position.set(-30, 30, 74)
+            controls.update()
           }
-          for (const m of quadsToMeshes(quads)) g.add(m)
-          holder.add(g)
-          return g
+          const holder = info.part === 'HEAD' ? parts.head : info.part === 'BODY' ? parts.body : model
+          const frames = data.frames.map(quads => {
+            const g = new THREE.Group()
+            if (info.part === 'COMPANION') g.position.set(15, 24, -3)
+            if (info.part === 'ITEM') {
+              g.position.set(-15, 15, -2)
+              g.scale.setScalar(0.75)
+            }
+            for (const m of quadsToMeshes(quads)) g.add(m)
+            holder.add(g)
+            return g
+          })
+          frames.forEach((g, k) => { g.visible = k === 0 })
+          state.sets.push({ frames, seconds: data.seconds || 2 })
         })
-        state.frames.forEach((g, k) => { g.visible = k === 0 })
       },
       async setEmote(id) {
         for (const g of state.props) clearGroup(g)
@@ -582,7 +592,11 @@ export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim
 
   useEffect(() => { api.current?.setSkin(skin, slim) }, [skin, slim])
   useEffect(() => { api.current?.setCape(cape) }, [cape])
-  useEffect(() => { api.current?.setCosmetic(cosmetic).catch(() => onState?.('error')) }, [cosmetic])
+  const wear = cosmetics ? cosmetics.join(',') : cosmetic || ''
+  useEffect(() => {
+    api.current?.setCosmetics(wear ? wear.split(',') : [], !cosmetics).catch(() => onState?.('error'))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wear])
   useEffect(() => { api.current?.setEmote(emote).catch(() => onState?.('error')) }, [emote])
   useEffect(() => { api.current?.setAutoRotate(autoRotate) }, [autoRotate])
 

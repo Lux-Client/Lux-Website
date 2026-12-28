@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Award, Plus, RefreshCw, Star, Trash2 } from 'lucide-react'
-import { Badge, Button, Cell, EmptyState, Field, Modal, Panel, Row, Switch, Table, TextInput } from '../ui'
+import { Badge, Button, Cell, EmptyState, Field, Modal, Panel, Row, Switch, Table, TextArea, TextInput } from '../ui'
 import { useDialog, useToast } from '../feedback'
 import { ItemPicker } from './LuxCodesView'
 import { call, fmt } from './luxAdminApi'
@@ -33,6 +33,40 @@ function CreatorEdit({ c, items, onDone, onCancel }) {
   )
 }
 
+const LINKS = [
+  ['twitch', 'Twitch', 'twitch.tv/name'], ['youtube', 'YouTube', 'youtube.com/@name'], ['tiktok', 'TikTok', 'tiktok.com/@name'],
+  ['discord', 'Discord server', 'discord.gg/invite'], ['instagram', 'Instagram', 'instagram.com/name'], ['x', 'X', 'x.com/name'],
+]
+
+/** How this partner looks on the public page /partners. */
+function PageEdit({ c, items, onDone, onCancel }) {
+  const toast = useToast()
+  const [f, setF] = useState({ show: true, bio: '', items: [], ...c.page, links: { ...(c.page?.links || {}) }, order: String(c.page?.order || 0) })
+  const save = async () => {
+    try {
+      await call(`/api/lux/admin/creators/${c.id}`, { method: 'PUT', body: { page: { ...f, order: Number(f.order) || 0 } } })
+      toast.success('Partners page saved', c.name)
+      onDone()
+    } catch (e) { toast.error('Could not save', e.message) }
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Switch checked={f.show} onChange={v => setF(p => ({ ...p, show: v }))} label="Show on the partners page" />
+      <Field label="Text" hint={`${f.bio.length} / 400`}><TextArea value={f.bio} onChange={v => setF(p => ({ ...p, bio: v.slice(0, 400) }))} rows={3} placeholder="Who is it and what do they play?" /></Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {LINKS.map(([id, label, ph]) => (
+          <Field key={id} label={label}><TextInput value={f.links[id] || ''} placeholder={ph} onChange={v => setF(p => ({ ...p, links: { ...p.links, [id]: v } }))} /></Field>
+        ))}
+      </div>
+      <Field label="Cosmetics on the figure" hint="Empty = what the partner is wearing in the game right now.">
+        <ItemPicker items={items.filter(i => i.item.startsWith('cosmetic:'))} value={f.items} onChange={v => setF(p => ({ ...p, items: v }))} />
+      </Field>
+      <Field label="Position" hint="Smaller numbers come first. Same number = the older partner first."><TextInput value={f.order} onChange={v => setF(p => ({ ...p, order: v.replace(/[^0-9-]/g, '').slice(0, 5) }))} /></Field>
+      <div className="flex justify-end gap-2"><Button onClick={onCancel}>Cancel</Button><Button variant="primary" onClick={save}>Save</Button></div>
+    </div>
+  )
+}
+
 export default function LuxCreatorsView() {
   const toast = useToast()
   const dialog = useDialog()
@@ -42,6 +76,7 @@ export default function LuxCreatorsView() {
   const [player, setPlayer] = useState('')
   const [code, setCode] = useState('')
   const [edit, setEdit] = useState(null)
+  const [page, setPage] = useState(null)
 
   const load = async () => {
     try {
@@ -80,7 +115,7 @@ export default function LuxCreatorsView() {
       await call('/api/lux/admin/creators-settings', {
         method: 'PUT',
         body: {
-          days: Number(s.days), commission: Number(s.commission), monthlyCap: Number(s.monthlyCap),
+          days: Number(s.days), commission: Number(s.commission), monthlyCap: Number(s.monthlyCap), welcomeMinutes: Number(s.welcomeMinutes) || 120,
           milestones: s.milestones.map(m => ({ id: m.id, buyers: Number(m.buyers), count: Number(m.count), credits: Number(m.credits || 0), partnerItem: m.partnerItem === '' || m.partnerItem === null || m.partnerItem === undefined ? null : m.partnerItem === 'all' ? 'all' : Number(m.partnerItem), items: m.items || [] })),
         },
       })
@@ -102,7 +137,8 @@ export default function LuxCreatorsView() {
         </div>
       </Panel>
 
-      <Panel title="Creators" actions={<Button icon={RefreshCw} onClick={load}>Reload</Button>}>
+      <Panel title="Creators" description={<>The button "Page" changes how a partner looks on the public <a href="/partners" target="_blank" rel="noreferrer" className="text-primary hover:underline">partners page</a>.</>}
+        actions={<Button icon={RefreshCw} onClick={load}>Reload</Button>}>
         {d.creators.length === 0 ? <EmptyState icon={Star} title="No creators yet" /> : (
           <Table columns={[{ label: 'Creator' }, { label: 'Code' }, { label: 'Supporters now' }, { label: 'Buyers' }, { label: 'Earned (month / all)' }, { label: 'Milestones' }, { label: 'Partner cosmetics' }, { label: '' }]}>
             {d.creators.map(c => (
@@ -120,6 +156,7 @@ export default function LuxCreatorsView() {
                 </Cell>
                 <Cell align="right">
                   <div className="flex justify-end gap-1">
+                    <Button size="sm" onClick={() => setPage(c)}>{c.page?.show === false ? 'Page (hidden)' : 'Page'}</Button>
                     <Button size="sm" onClick={() => setEdit(c)}>Edit</Button>
                     <Button size="sm" variant="subtle" icon={Trash2} onClick={() => deleteCreator(c)}>Delete</Button>
                   </div>
@@ -132,10 +169,11 @@ export default function LuxCreatorsView() {
 
       <Panel title="Rules for all creators" actions={<Button variant="primary" onClick={saveSettings}>Save</Button>}
         description="A player's creator code runs out after the given days. Commission only on normal coins (not bound daily coins). Milestones count different players who bought with the code; reaching one creates redeem codes for the creator to give away.">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Code runs out after (days)"><TextInput value={String(s.days)} onChange={v => setS(p => ({ ...p, days: num(v) }))} /></Field>
           <Field label="Default commission %"><TextInput value={String(s.commission)} onChange={v => setS(p => ({ ...p, commission: num(v) }))} /></Field>
           <Field label="Max coins per creator per month"><TextInput value={String(s.monthlyCap)} onChange={v => setS(p => ({ ...p, monthlyCap: num(v) }))} /></Field>
+          <Field label="Free cosmetic after (minutes played)" hint="Once per player, after their first creator code. The creator gets their share of its price."><TextInput value={String(s.welcomeMinutes ?? 120)} onChange={v => setS(p => ({ ...p, welcomeMinutes: num(v) }))} /></Field>
         </div>
         <div className="mt-4">
           <p className="mb-2 text-xs text-white/40">Each milestone creates redeem codes for the creator to give to viewers. A code can hold Lux Coins and cosmetics.</p>
@@ -173,6 +211,9 @@ export default function LuxCreatorsView() {
         </div>
       </Panel>
 
+      <Modal open={Boolean(page)} onClose={() => setPage(null)} title={page ? `Partners page: ${page.name}` : ''} width="max-w-xl">
+        {page && <PageEdit c={page} items={items} onCancel={() => setPage(null)} onDone={() => { setPage(null); load() }} />}
+      </Modal>
       <Modal open={Boolean(edit)} onClose={() => setEdit(null)} title={edit ? `Creator ${edit.name}` : ''} width="max-w-xl">
         {edit && <CreatorEdit c={edit} items={items} onCancel={() => setEdit(null)} onDone={() => { setEdit(null); load() }} />}
       </Modal>

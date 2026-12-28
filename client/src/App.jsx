@@ -37,7 +37,8 @@ function RedirectToEditor() {
   return <Navigate to={`/developer/projects/${id}/edit`} replace />
 }
 
-// three.js nur laden, wenn jemand eine Cape-Seite öffnet
+// three.js nur laden, wenn jemand eine Cape- oder die Partnerseite öffnet
+const Partners = lazy(() => import('./pages/Partners'))
 const CapeDetail = lazy(() => import('./pages/CapeDetail'))
 
 export default function App() {
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/redeem" element={<Redeem />} />
         <Route path="/creator" element={<Creator />} />
         <Route path="/creator/:section" element={<Creator />} />
+        <Route path="/partners" element={<Suspense fallback={null}><Partners /></Suspense>} />
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/capes/:id" element={<Suspense fallback={null}><CapeDetail /></Suspense>} />
         <Route path="/dashboard" element={<Dashboard />} />

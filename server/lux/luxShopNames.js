@@ -244,6 +244,14 @@ module.exports = {
         "name": "OP Partner Hit Effect",
         "category": "Hit effects"
     },
+    "cosmetic:back_partner_jonathanvy": {
+        "name": "Spear & Mace",
+        "category": "Back"
+    },
+    "cosmetic:wings_partner_jonathanvy": {
+        "name": "Storm Wings",
+        "category": "Wings"
+    },
     "cosmetic:top_hat": {
         "name": "Top hat",
         "category": "Head"

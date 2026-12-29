@@ -104,6 +104,24 @@ async function createStoreTables(connection) {
         "UPDATE lux_bundles SET items = ?, updated_at = ? WHERE slug = 'partner-itzleobtw' AND items IN (?, ?)",
         [JSON.stringify(partnerItems), Date.now(), JSON.stringify(partnerItems.slice(0, 2)), JSON.stringify(partnerItems.slice(0, 3))]
     );
+    // Partner bundle of Jonathanvy: one week, starting when the server first runs with it. Remembered in
+    // lux_kv, so a restart does not bring it back for another week after an admin has deleted it.
+    // The two cosmetics stay in the shop on their own afterwards.
+    const t = Date.now();
+    const [seeded] = await connection.query("SELECT key FROM lux_kv WHERE key = 'seed:partner-jonathanvy'");
+    if (!seeded.length) {
+        await connection.query(
+            `INSERT INTO lux_bundles (slug, name, items, discount, starts_at, ends_at, limited, active, created_at, updated_at)
+             VALUES (?, ?, ?, 20, ?, ?, FALSE, TRUE, ?, ?) ON CONFLICT (slug) DO NOTHING RETURNING id`,
+            ['partner-jonathanvy', 'Jonathanvy Bundle',
+                JSON.stringify(['cosmetic:back_partner_jonathanvy', 'cosmetic:wings_partner_jonathanvy']),
+                t, t + 7 * 24 * 3600 * 1000, t, t]
+        );
+        await connection.query(
+            "INSERT INTO lux_kv (key, value, updated_at) VALUES ('seed:partner-jonathanvy', ?, ?) ON CONFLICT (key) DO NOTHING RETURNING key",
+            [JSON.stringify({ at: t }), t]
+        );
+    }
 }
 
 function parseList(text) {

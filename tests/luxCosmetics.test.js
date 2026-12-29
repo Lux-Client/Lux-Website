@@ -874,6 +874,33 @@ async function main() {
             assert.ok(leo && leo.name === 'ItzLeoBTW Bundle' && leo.price < leo.original, JSON.stringify(forSale.body.bundles));
             assert.ok(leo.items.some((x) => (x.item || x) === 'cosmetic:kill_partner_op'), 'kill effect is in the partner bundle');
             assert.ok(leo.items.some((x) => (x.item || x) === 'cosmetic:hit_partner_op'), 'hit effect is in the partner bundle');
+            // second partner bundle next to the first one, for one week; its items stay for sale alone
+            const jona = ['cosmetic:back_partner_jonathanvy', 'cosmetic:wings_partner_jonathanvy'];
+            const jb = forSale.body.bundles.find((x) => x.slug === 'partner-jonathanvy');
+            assert.ok(jb && jb.name === 'Jonathanvy Bundle', JSON.stringify(forSale.body.bundles));
+            assert.deepStrictEqual([jb.items.map((x) => x.item), jb.original, jb.price], [jona, 9500, 7600]);
+            assert.ok(jb.until > clock + 6 * 24 * 3600 * 1000 && jb.until <= clock + 7 * 24 * 3600 * 1000, 'one week');
+            const pickable = (await h.request({ url: '/api/lux/admin/prices' })).body.items.map((x) => x.item);
+            assert.ok(jona.every((i) => pickable.includes(i)), 'admin can assign them');
+            const before = clock;
+            clock = jb.until + 11000;
+            const ended = await h.request({ url: '/api/lux/shop', token: alice });
+            assert.ok(!ended.body.bundles.some((x) => x.slug === 'partner-jonathanvy')
+                && ended.body.bundles.some((x) => x.slug === 'partner-itzleobtw') && jona.every((i) => i in ended.body.prices), 'gone after a week');
+            assert.strictEqual(ended.status, 200);
+            clock = before;
+            // start of the server again (pg-mem cannot repeat CREATE/ALTER TABLE, the tables exist already)
+            const restart = { query: (sql, p) => (/^\s*(CREATE|ALTER)/.test(sql) ? null : h.pool.query(sql, p)) };
+            const seed = () => require('../server/lux/luxStore').createStoreTables(restart);
+            const ends = async () => (await h.pool.query("SELECT ends_at FROM lux_bundles WHERE slug = 'partner-jonathanvy'"))[0].map((r) => Number(r.ends_at));
+            const week = await ends();
+            clock += 3600 * 1000;
+            await seed();
+            assert.deepStrictEqual(await ends(), week, 'a restart does not extend the week');
+            await h.pool.query("DELETE FROM lux_bundles WHERE slug = 'partner-jonathanvy'");
+            await seed();
+            assert.deepStrictEqual(await ends(), [], 'deleted stays deleted');
+            clock = before;
             await h.request({ method: 'PUT', url: '/api/lux/admin/creators-settings', body: {
                 days: 14, commission: 10, monthlyCap: 10000,
                 milestones: [{ id: 'm1', buyers: 1, count: 3, credits: 100 }, { id: 'm2', buyers: 2, count: 2, credits: 0, partnerItem: 0 }]

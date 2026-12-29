@@ -391,6 +391,7 @@ export default function MinecraftViewer({ skin = '/api/lux/skin/MHF_Steve', slim
           return data && { id, info, data, pose: data.pose ? await loadEmote(data.pose) : null }
         }))
         if (load !== state.load || !api.current) return // inzwischen etwas anderes gewählt
+        capeMesh.visible = !loaded.some(l => l?.info.hidesCape) // liegt dort, wo das Cape hängt (wie in der Mod)
         for (const c of state.clips) c.dispose()
         for (const c of state.poseProps || []) { c.dispose(); state.props = state.props.filter(p => p !== c) }
         state.clips = []

@@ -116,7 +116,7 @@ export default function DownloadCTA({ onDownload }) {
               View source on GitHub
             </a>
             <span>·</span>
-            <span>Always free &amp; open source</span>
+            <span>Always free</span>
           </div>
         </motion.div>
       </div>

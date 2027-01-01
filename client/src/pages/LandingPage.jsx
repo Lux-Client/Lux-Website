@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Navbar from '../components/Navbar'
 import Hero from '../components/Hero'
+import HostWorldSection from '../components/HostWorldSection'
 import StatsBar from '../components/StatsBar'
 import Features from '../components/Features'
 import Showcase from '../components/Showcase'
@@ -54,6 +55,7 @@ export default function LandingPage() {
     <div className="bg-background min-h-screen">
       <Navbar onDownload={() => openDownload('launcher')} />
       <Hero onDownload={() => openDownload('launcher')} version={releaseData.version} />
+      <HostWorldSection />
       <StatsBar />
       <Features />
       <Showcase />

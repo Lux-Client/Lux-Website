@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion'
-import { Download, Github, ArrowRight, Zap } from 'lucide-react'
-import LauncherShot from './LauncherShot'
+import { Download, Users, ArrowRight, Zap } from 'lucide-react'
+import HostWorldPreview from './HostWorldPreview'
 
 const REPO = 'Lux-Client/Lux-Client'
 
@@ -64,15 +64,15 @@ export default function Hero({ onDownload, version = null }) {
               variants={item}
               className="mb-6 text-[clamp(2.8rem,5.5vw,5.5rem)] font-black leading-[0.95] tracking-tight"
             >
-              <span className="block text-white">The Minecraft</span>
-              <span className="block text-gradient-static">Launcher You</span>
-              <span className="block text-white">Deserve.</span>
+              <span className="block text-white">Your world.</span>
+              <span className="block text-gradient-static">Your friends.</span>
+              <span className="block text-white">No server.</span>
             </motion.h1>
 
             {/* Subtitle */}
-            <motion.p variants={item} className="mb-10 max-w-md text-lg leading-relaxed text-white/45 font-light">
-              High-performance, premium UI, seamless instance management —
-              built for enthusiasts who care about every detail.
+            <motion.p variants={item} className="mb-10 max-w-md text-lg leading-relaxed text-white/60 font-light">
+              Open your singleplayer world with Lux Client and send your friends the address.
+              No port forwarding, and your friends don&apos;t need a mod.
             </motion.p>
 
             {/* CTAs */}
@@ -86,13 +86,11 @@ export default function Hero({ onDownload, version = null }) {
               </button>
 
               <a
-                href={`https://github.com/${REPO}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                href="#host-world"
                 className="group flex items-center gap-2.5 rounded-xl border border-white/8 bg-white/4 px-7 py-3.5 text-sm font-semibold text-white/70 transition-all hover:bg-white/8 hover:text-white hover:border-white/14 active:scale-[0.97]"
               >
-                <Github className="h-4 w-4" />
-                View on GitHub
+                <Users className="h-4 w-4" />
+                How it works
               </a>
             </motion.div>
 
@@ -109,43 +107,32 @@ export default function Hero({ onDownload, version = null }) {
                   </div>
                 ))}
               </div>
-              <div className="flex items-center gap-5 text-xs text-white/20">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/35">
                 <span className="flex items-center gap-1.5">
                   <Zap className="h-3 w-3 text-primary/50" />
-                  Free &amp; open source
+                  Free
                 </span>
                 <span>·</span>
-                <span>Modrinth integration</span>
+                <span>Launcher with Modrinth &amp; CurseForge</span>
                 <span>·</span>
-                <span>Plugin ecosystem</span>
+                <span>90+ modules</span>
               </div>
             </motion.div>
           </motion.div>
 
-          {/* Right – real launcher screenshot */}
+          {/* Right – how Host World looks for you and a friend */}
           <motion.div
             initial={{ opacity: 0, x: 40, scale: 0.96 }}
             animate={{ opacity: 1, x: 0, scale: 1 }}
             transition={{ duration: 0.7, delay: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="hidden lg:block"
           >
-            <div className="relative">
-              {/* Ambient glow behind the screenshot */}
-              <div className="absolute -inset-6 rounded-3xl bg-gradient-to-br from-primary/10 via-transparent to-transparent blur-2xl" />
-              <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#0e0e0e] shadow-[0_40px_120px_rgba(0,0,0,0.8),0_0_0_1px_rgba(255,255,255,0.05)]">
-                <LauncherShot
-                  name="launcher-home"
-                  alt="The Lux Launcher home screen with recently played instances, mod of the day and featured modpacks"
-                  priority
-                />
-              </div>
-            </div>
+            <HostWorldPreview />
           </motion.div>
         </div>
       </div>
 
       {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 opacity-20">
+      <div className="absolute bottom-8 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2 opacity-20 max-lg:hidden">
         <div className="h-10 w-px bg-gradient-to-b from-primary/80 to-transparent" />
         <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-white/60">Scroll</span>
       </div>

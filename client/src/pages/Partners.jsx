@@ -81,7 +81,7 @@ function Card({ partner }) {
   const skin = useSkin(partner.name, visible)
   return (
     <Link to={`/partners/${encodeURIComponent(partner.name)}`}
-      className="group flex flex-col overflow-hidden rounded-[2rem] border border-white/5 bg-surface/50 transition hover:-translate-y-1 hover:border-primary/40">
+      className="group flex flex-col overflow-hidden rounded-[2rem] border border-white/5 bg-surface/50 lift">
       {/* the whole card is the link, so the figure only turns by itself here */}
       <div ref={ref} className={`pointer-events-none h-[320px] ${STAGE}`}>
         {visible && <MinecraftViewer skin={skin.url} slim={skin.slim} zoom={false} />}

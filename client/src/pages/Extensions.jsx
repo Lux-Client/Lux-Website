@@ -32,7 +32,7 @@ function ExtCard({ item }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-surface transition-all duration-300 hover:-translate-y-1 hover:border-white/10 "
+      className="group flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-surface lift"
     >
       {/* Banner */}
       <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary/8 via-surface to-surface">

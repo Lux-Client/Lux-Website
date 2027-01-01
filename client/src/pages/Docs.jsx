@@ -59,7 +59,7 @@ export default function Docs() {
               >
                 <Link
                   to={card.to}
-                  className="group flex items-start gap-5 rounded-2xl border border-white/6 bg-surface p-6 transition-all hover:border-white/10 hover:-translate-y-0.5 "
+                  className="group flex items-start gap-5 rounded-2xl border border-white/6 bg-surface p-6 lift"
                 >
                   {/* Icon */}
                   <div

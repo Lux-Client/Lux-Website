@@ -32,7 +32,7 @@ export default function LuxLauncher() {
 
       <FeatureRows items={rows} width={2040} height={1200} />
 
-      <DownloadCTA release={release} onDownload={openDownload} />
+      <DownloadCTA release={release} onDownload={openDownload} tab="launcher" />
     </ProductPage>
   )
 }

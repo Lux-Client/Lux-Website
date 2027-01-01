@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import HostWorldPreview from './HostWorldPreview'
+import Reveal from './Reveal'
 
 const STEPS = [
   ['Open your world', 'Start any singleplayer world with Lux Client, press Esc and click Host World.'],
@@ -16,12 +17,14 @@ export default function HostWorldSection() {
           <p className="section-subtitle mt-5">Host World is built into Lux Client. No port forwarding, no rented server, no cost.</p>
           <ol className="mt-10 space-y-7">
             {STEPS.map(([title, text], i) => (
-              <li key={title} className="flex gap-5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 font-bold text-primary" aria-hidden="true">{i + 1}</span>
+              <li key={title}>
+                <Reveal y={20} delay={i * 0.12} className="step flex gap-5">
+                <span className="step-number flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 font-bold text-primary" aria-hidden="true">{i + 1}</span>
                 <div>
                   <h3 className="text-lg font-bold text-white">{title}</h3>
                   <p className="mt-1 text-[17px] leading-relaxed text-white/70">{text}</p>
                 </div>
+                </Reveal>
               </li>
             ))}
           </ol>
@@ -30,7 +33,7 @@ export default function HostWorldSection() {
             &ldquo;Other versions&rdquo; (not on 1.8.9). <Link to="/client#download" className="text-link">See all versions</Link>
           </p>
         </div>
-        <HostWorldPreview />
+        <Reveal y={40} delay={0.1}><HostWorldPreview /></Reveal>
       </div>
     </section>
   )

@@ -193,8 +193,46 @@ html:not(.dark) .text-sky-300,
 html:not(.dark) .text-sky-400 { color: rgb(14 92 150); }
 html:not(.dark) .text-blue-400 { color: rgb(30 84 180); }
 
+/* Hover effects. They use `translate`, `rotate` and `scale`, because framer-motion owns `transform`.
+   Outside the layers on purpose: Tailwind's `transition` classes would leave these properties out. */
+.lift { transition: translate .35s cubic-bezier(.22,1,.36,1), box-shadow .35s, border-color .35s; }
+:where(a, button).bg-primary,
+.btn-primary,
+.btn-ghost { transition: translate .25s cubic-bezier(.22,1,.36,1), box-shadow .25s, background-color .2s, border-color .2s, color .2s, transform .15s; }
+.btn-primary svg { transition: translate .25s cubic-bezier(.22,1,.36,1); }
+.nav-link::after {
+  content: ''; position: absolute; left: .875rem; right: .875rem; bottom: .2rem; height: 2px; border-radius: 2px;
+  background: rgb(var(--accent)); scale: 0 1; transform-origin: left; transition: scale .3s cubic-bezier(.22,1,.36,1);
+}
+.logo img { transition: rotate .4s cubic-bezier(.34,1.8,.64,1), scale .4s cubic-bezier(.34,1.8,.64,1); }
+.footer-link { transition: translate .25s, color .2s; }
+.step-number { transition: background-color .25s, color .25s, scale .35s cubic-bezier(.34,1.8,.64,1); }
+
+.tilt { position: relative; transition: transform .25s ease-out; }
+.tilt img { transition: scale .6s cubic-bezier(.22,1,.36,1); }
+.tilt::after {
+  content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .35s;
+  background: radial-gradient(22rem circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / .2), transparent 70%);
+}
+
+@media (hover: hover) {
+  .lift:hover { translate: 0 -6px; border-color: rgb(var(--accent) / .45); box-shadow: 0 18px 40px -16px rgb(var(--accent) / .35); }
+  :where(a, button).bg-primary:not(:disabled):hover,
+  .btn-primary:hover { translate: 0 -2px; box-shadow: 0 10px 24px -8px rgb(var(--accent) / .6); }
+  .btn-ghost:hover { translate: 0 -2px; border-color: rgb(var(--accent) / .5); }
+  .btn-primary:hover svg { translate: 0 2px; }
+  .nav-link:hover::after { scale: 1 1; }
+  .logo:hover img { rotate: -8deg; scale: 1.12; }
+  .footer-link:hover { translate: 4px 0; }
+  .step:hover .step-number { background: rgb(var(--accent)); color: rgb(var(--on-accent)); scale: 1.15; }
+  .tilt-area:hover .tilt { transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px); }
+  .tilt-area:hover .tilt img { scale: 1.035; }
+  .tilt-area:hover .tilt::after { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .tilt-area:hover .tilt, .tilt-area:hover .tilt img, .lift:hover { transform: none; scale: none; translate: none; }
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 

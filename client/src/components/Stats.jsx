@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { animate, useInView, useReducedMotion } from 'framer-motion'
 import { loadBuilds } from './LuxModDownload'
 
 const REPO = 'Lux-Client/Lux-Client'
@@ -29,6 +30,20 @@ async function countDownloads() {
   return total
 }
 
+/** Counts up once, when it comes into view. */
+function Count({ to }) {
+  const ref = useRef(null)
+  const seen = useInView(ref, { once: true })
+  const still = useReducedMotion()
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    if (!seen || still) return undefined
+    const run = animate(0, to, { duration: 1.4, ease: [0.16, 1, 0.3, 1], onUpdate: v => setN(Math.round(v)) })
+    return () => run.stop()
+  }, [seen, still, to])
+  return <span ref={ref} className="tabular-nums">{(still ? to : n).toLocaleString('en-US')}</span>
+}
+
 export default function Stats() {
   const [downloads, setDownloads] = useState(null)
   const [versions, setVersions] = useState(null)
@@ -47,7 +62,7 @@ export default function Stats() {
     { value: MODULES, label: 'modules in the client' },
     { value: COSMETICS + EMOTES, label: 'cosmetics and emotes' },
     versions?.length ? { value: versions.length, label: `Minecraft versions, ${versions[versions.length - 1]} to ${versions[0]}` } : null,
-    downloads ? { value: downloads.toLocaleString('en-US'), label: 'launcher downloads, updates included' } : null,
+    downloads ? { value: downloads, label: 'launcher downloads, updates included' } : null,
   ].filter(Boolean)
 
   return (
@@ -55,7 +70,7 @@ export default function Stats() {
       {stats.map(s => (
         <div key={s.label} className="flex flex-col-reverse justify-end md:max-w-[13rem]">
           <dt className="mt-1 text-[15px] leading-snug text-white/70">{s.label}</dt>
-          <dd className="text-4xl font-extrabold tracking-tight text-white md:text-5xl">{s.value}</dd>
+          <dd className="text-4xl font-extrabold tracking-tight text-white md:text-5xl"><Count to={s.value} /></dd>
         </div>
       ))}
     </dl>

@@ -9,7 +9,7 @@ export default function DownloadButton({ release, onChoose, className = '' }) {
     return <a href={release.win} className={cls}><Download className="h-[18px] w-[18px]" /> Download for Windows</a>
   }
   return (
-    <button type="button" onClick={onChoose} className={cls}>
+    <button type="button" onClick={() => onChoose(system === 'linux' ? 'launcher' : undefined)} className={cls}>
       <Download className="h-[18px] w-[18px]" /> {system === 'linux' ? 'Download for Linux' : 'Download'}
     </button>
   )

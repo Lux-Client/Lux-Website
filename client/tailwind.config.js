@@ -51,9 +51,13 @@ export default {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
       },
       keyframes: {
+        'shot-in': { from: { opacity: 0, transform: 'scale(1.04)' }, to: { opacity: 1, transform: 'none' } },
+        'icon-in': { from: { opacity: 0, transform: 'rotate(-90deg) scale(.5)' }, to: { opacity: 1, transform: 'none' } },
         'fade-up': { from: { opacity: 0, transform: 'translateY(16px)' }, to: { opacity: 1, transform: 'none' } },
       },
       animation: {
+        'shot-in': 'shot-in .5s cubic-bezier(.22,1,.36,1)',
+        'icon-in': 'icon-in .35s cubic-bezier(.22,1,.36,1)',
         'fade-up': 'fade-up .6s cubic-bezier(.22,1,.36,1) both',
       },
     },

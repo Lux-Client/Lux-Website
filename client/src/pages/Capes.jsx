@@ -83,11 +83,11 @@ function CapeCard({ item, children }) {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-surface transition-colors hover:border-white/10"
+      className="flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-surface lift"
     >
       <Link to={`/capes/${item.id}`} className="group block" title="Details and 3D preview">
         <div className="grid h-48 place-items-center bg-[radial-gradient(circle_at_50%_40%,#2b2b35,#121216)]">
-          <CapePreview src={item.image} className="transition-transform duration-300 group-hover:scale-105" />
+          <CapePreview src={item.image} className="transition-transform duration-500 group-hover:-rotate-3 group-hover:scale-110" />
         </div>
         <div className="px-4 pt-4">
           <p className="truncate font-bold text-white group-hover:text-primary">{item.title}</p>

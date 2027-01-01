@@ -18,7 +18,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      <Navbar onDownload={() => openDownload('launcher')} />
+      <Navbar onDownload={openDownload} />
       <main>
         <Hero release={release} onDownload={openDownload} />
         <div className="wrap pt-16 md:pt-20"><Stats /></div>

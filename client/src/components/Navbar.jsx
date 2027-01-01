@@ -14,6 +14,9 @@ const NAV_LINKS = [
   { href: 'https://discord.com/invite/zkduHszK2e', label: 'Discord', external: true },
 ]
 
+// Pages about the launcher open the download popup on the launcher, all others on Lux Client.
+const LAUNCHER_PAGES = /^\/(launcher|extensions|docs|changelog|code|developer)(\/|$)/
+
 function ThemeButton() {
   const { theme, toggle } = useTheme()
   const Icon = theme === 'dark' ? Sun : Moon
@@ -24,7 +27,7 @@ function ThemeButton() {
       className="flex h-10 w-10 items-center justify-center rounded-xl text-white/70 transition-colors hover:bg-white/5 hover:text-white"
       aria-label={theme === 'dark' ? 'Use the light theme' : 'Use the dark theme'}
     >
-      <Icon className="h-[18px] w-[18px]" />
+      <Icon key={theme} className="h-[18px] w-[18px] animate-icon-in" />
     </button>
   )
 }
@@ -32,6 +35,7 @@ function ThemeButton() {
 export default function Navbar({ onDownload }) {
   const location = useLocation()
   const auth = useAuth()
+  const download = () => onDownload(LAUNCHER_PAGES.test(location.pathname) ? 'launcher' : 'client')
   const [scrolled, setScrolled] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
 
@@ -45,7 +49,7 @@ export default function Navbar({ onDownload }) {
 
   const NavLink = ({ item }) => {
     const active = location.pathname === item.to
-    const cls = `rounded-xl px-3.5 py-2 text-[15px] font-semibold transition-colors ${active ? 'bg-white/8 text-white' : 'text-white/70 hover:bg-white/5 hover:text-white'}`
+    const cls = `nav-link relative rounded-xl px-3.5 py-2 text-[15px] font-semibold transition-colors ${active ? 'bg-white/8 text-white' : 'text-white/70 hover:bg-white/5 hover:text-white'}`
     return item.external
       ? <a href={item.href} target="_blank" rel="noopener noreferrer" className={cls}>{item.label}</a>
       : <Link to={item.to} className={cls}>{item.label}</Link>
@@ -59,7 +63,7 @@ export default function Navbar({ onDownload }) {
         }`}
       >
         <div className="mx-auto flex h-[68px] max-w-6xl items-center justify-between gap-4 px-5 lg:px-8">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Lux, start page">
+          <Link to="/" className="logo flex shrink-0 items-center gap-2.5" aria-label="Lux, start page">
             <img src="/resources/lux_mark.png" alt="" width="34" height="34" className="h-[34px] w-[34px]" />
             <span className="text-xl font-extrabold tracking-tight text-white">Lux</span>
           </Link>
@@ -82,7 +86,7 @@ export default function Navbar({ onDownload }) {
                 Sign in
               </a>
             )}
-            <button type="button" onClick={onDownload} className="btn-primary ml-2 px-4 py-2.5">
+            <button type="button" onClick={download} className="btn-primary ml-2 px-4 py-2.5">
               <Download className="h-4 w-4" /> Download
             </button>
           </div>
@@ -180,11 +184,11 @@ export default function Navbar({ onDownload }) {
                   </div>
                 )}
                 <button
-                  onClick={() => { setMobileOpen(false); onDownload() }}
+                  onClick={() => { setMobileOpen(false); download() }}
                   className="flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-black shadow-glow-sm hover:bg-primary-light"
                 >
                   <Download className="h-4 w-4" />
-                  Download Launcher
+                  Download
                 </button>
               </div>
             </motion.div>

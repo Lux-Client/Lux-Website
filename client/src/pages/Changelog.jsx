@@ -61,7 +61,7 @@ export default function Changelog() {
             className="flex flex-col gap-6"
           >
             {releases.map(r => (
-              <article key={r.id} className="rounded-[2rem] border border-white/5 bg-surface/50 p-8 md:p-10">
+              <article key={r.id} className="lift rounded-[2rem] border border-white/5 bg-surface/50 p-8 md:p-10">
                 <div className="mb-4 flex flex-wrap items-center gap-3">
                   <span className="flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/10 px-3 py-1 text-xs font-extrabold uppercase tracking-widest text-primary">
                     <Tag className="h-3 w-3" /> {r.tag}

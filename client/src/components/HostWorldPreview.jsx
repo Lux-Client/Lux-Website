@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { Copy, Globe, Signal } from 'lucide-react'
 
 const ADDRESS = 'alex.host.pluginhub.de'
-const card = 'rounded-2xl border border-white/10 bg-surface shadow-shot'
+const card = 'lift rounded-2xl border border-white/10 bg-surface shadow-shot'
 
 /** Drawn example of Host World: the host's side on top, the friend's server list below. */
 export default function HostWorldPreview() {

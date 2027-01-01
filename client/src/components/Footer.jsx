@@ -33,7 +33,7 @@ const COLUMNS = [
 ]
 
 function ColLink({ item }) {
-  const cls = 'text-[15px] text-white/70 transition-colors hover:text-white'
+  const cls = 'footer-link inline-block text-[15px] text-white/70 transition-colors hover:text-white'
   return item.external
     ? <a href={item.href} target="_blank" rel="noopener noreferrer" className={cls}>{item.label}</a>
     : <Link to={item.to} className={cls}>{item.label}</Link>

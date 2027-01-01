@@ -2,6 +2,8 @@ import Navbar from './Navbar'
 import Footer from './Footer'
 import DownloadModal from './DownloadModal'
 import Shot from './Shot'
+import Tilt from './Tilt'
+import Reveal from './Reveal'
 
 /** Frame for the Client and the Launcher page: title, buttons and one big picture of that product. */
 export function ProductHero({ title, text, note, children, shot, alt, width, height }) {
@@ -14,9 +16,9 @@ export function ProductHero({ title, text, note, children, shot, alt, width, hei
         {note && <p className="mt-4 animate-fade-up text-[15px] text-white/70 [animation-delay:160ms]">{note}</p>}
       </div>
       <div className="wrap mt-14 animate-fade-up [animation-delay:220ms]">
-        <div className="overflow-hidden rounded-2xl shadow-shot ring-1 ring-white/10 md:rounded-3xl">
+        <Tilt strength={4} className="rounded-2xl shadow-shot ring-1 ring-white/10 md:rounded-3xl">
           <Shot name={shot} alt={alt} width={width} height={height} priority />
-        </div>
+        </Tilt>
       </div>
     </section>
   )
@@ -28,13 +30,15 @@ export function FeatureRows({ items, width, height }) {
     <div className="wrap flex flex-col gap-20 py-24 md:gap-28 md:py-32">
       {items.map((item, i) => (
         <section key={item.id} id={item.id} className="grid scroll-mt-24 items-center gap-8 lg:grid-cols-12 lg:gap-14">
-          <div className={`lg:col-span-4 ${i % 2 ? 'lg:order-2' : ''}`}>
+          <Reveal className={`lg:col-span-4 ${i % 2 ? 'lg:order-2' : ''}`}>
             <h2 className="text-3xl font-extrabold tracking-tight text-white md:text-4xl">{item.title}</h2>
             <p className="mt-4 text-[17px] leading-relaxed text-white/70">{item.text}</p>
-          </div>
-          <div className="overflow-hidden rounded-2xl shadow-shot ring-1 ring-white/10 lg:col-span-8">
+          </Reveal>
+          <Reveal y={48} delay={0.08} className="lg:col-span-8">
+            <Tilt className="rounded-2xl shadow-shot ring-1 ring-white/10">
             <Shot name={item.shot} alt={item.alt} width={width} height={height} sizes="(min-width: 1152px) 710px, 100vw" />
-          </div>
+            </Tilt>
+          </Reveal>
         </section>
       ))}
     </div>
@@ -44,7 +48,7 @@ export function FeatureRows({ items, width, height }) {
 export default function ProductPage({ release, modal, setModal, children }) {
   return (
     <div className="min-h-screen bg-background">
-      <Navbar onDownload={() => setModal({ open: true, tab: 'launcher' })} />
+      <Navbar onDownload={tab => setModal({ open: true, tab })} />
       <main>{children}</main>
       <Footer />
       <DownloadModal

@@ -39,7 +39,7 @@ export default function Leaderboard() {
           {list && list.length === 0 && <p className="text-center text-gray-500">No streaks yet - be the first!</p>}
           <ol className="space-y-2">
             {(list || []).map(p => (
-              <li key={p.uuid} className="flex items-center gap-4 rounded-2xl border border-white/5 bg-well px-4 py-3">
+              <li key={p.uuid} className="lift flex items-center gap-4 rounded-2xl border border-white/5 bg-well px-4 py-3">
                 <span className={`w-8 text-center text-lg font-extrabold ${medal[p.rank - 1] || 'text-gray-500'}`}>{p.rank <= 3 ? <Trophy className="mx-auto h-5 w-5" /> : p.rank}</span>
                 <span className="flex-1 font-semibold text-white">{p.name}</span>
                 <span className="flex items-center gap-1.5 font-extrabold text-orange-400"><Flame className="h-4 w-4" /> {p.streak}</span>

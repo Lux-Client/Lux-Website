@@ -12,7 +12,7 @@ export default function PageShell({ children, showFooter = true }) {
 
   return (
     <div className="min-h-screen bg-background text-gray-200">
-      <Navbar onDownload={() => openDownload('launcher')} />
+      <Navbar onDownload={openDownload} />
       {typeof children === 'function' ? children(openDownload) : children}
       {showFooter && <Footer />}
       <DownloadModal isOpen={modalOpen} onClose={() => setModalOpen(false)} initialTab={modalTab} />

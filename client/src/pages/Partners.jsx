@@ -13,7 +13,7 @@ const LINKS = [
   ['twitch', 'Twitch', Twitch], ['youtube', 'YouTube', Youtube], ['tiktok', 'TikTok', Music2],
   ['discord', 'Discord', MessageSquare], ['instagram', 'Instagram', Instagram], ['x', 'X', X],
 ]
-const STAGE = 'bg-[radial-gradient(circle_at_50%_40%,#2c2c38,#0d0d10_70%)]'
+const STAGE = 'dark bg-[radial-gradient(circle_at_50%_40%,#2c2c38,#0d0d10_70%)]'
 
 function usePartners() {
   const [state, setState] = useState({ list: null, failed: false })
@@ -88,7 +88,7 @@ function Card({ partner }) {
       </div>
       <div className="flex items-center justify-between gap-3 p-6">
         <div className="min-w-0">
-          <h2 className="truncate text-xl font-black text-white">{partner.name}</h2>
+          <h2 className="truncate text-xl font-extrabold text-white">{partner.name}</h2>
           {partner.items.length > 0 && <p className="mt-0.5 text-xs font-semibold text-gray-500">{partner.items.length} partner {partner.items.length === 1 ? 'cosmetic' : 'cosmetics'}</p>}
         </div>
         <ArrowRight className="h-5 w-5 shrink-0 text-gray-500 transition group-hover:translate-x-1 group-hover:text-primary" />
@@ -103,8 +103,8 @@ export default function Partners() {
     <PageShell>
       <main className="mx-auto max-w-6xl px-6 pb-24 pt-32">
         <header className="mx-auto mb-12 max-w-2xl text-center">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Lux Client</p>
-          <h1 className="mt-4 text-4xl font-black tracking-tight text-white">Our partners</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Lux Client</p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white">Our partners</h1>
           <p className="mt-3 text-gray-400">These creators play with the Lux Client. Enter one of their codes in the Lux shop to support them. With your very first code you also earn a free cosmetic.</p>
         </header>
         {list === null && <p className="text-center text-gray-500">Loading...</p>}
@@ -114,7 +114,7 @@ export default function Partners() {
         </div>
         <section className="mt-12 flex flex-col items-center gap-3 rounded-[2rem] border border-white/5 bg-surface/50 p-8 text-center">
           <Users className="h-6 w-6 text-primary" />
-          <h2 className="text-xl font-black text-white">You stream or make videos?</h2>
+          <h2 className="text-xl font-extrabold text-white">You stream or make videos?</h2>
           <p className="max-w-lg text-sm text-gray-400">Small creators are welcome. Write to us on Discord and become a partner.</p>
           <a href={DISCORD} target="_blank" rel="noopener noreferrer" className="mt-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-black transition hover:opacity-90">Open Discord</a>
         </section>
@@ -126,7 +126,7 @@ export default function Partners() {
 function Section({ icon: Icon, title, children }) {
   return (
     <section className="rounded-3xl border border-white/5 bg-surface/50 p-6">
-      <h2 className="mb-4 flex items-center gap-2 text-sm font-black text-white"><Icon className="h-4 w-4 text-primary" /> {title}</h2>
+      <h2 className="mb-4 flex items-center gap-2 text-sm font-extrabold text-white"><Icon className="h-4 w-4 text-primary" /> {title}</h2>
       {children}
     </section>
   )
@@ -142,12 +142,12 @@ function Overview({ partner }) {
       <div className={`relative h-[440px] overflow-hidden rounded-[2rem] border border-white/5 sm:h-[560px] lg:sticky lg:top-28 ${STAGE}`}>
         <MinecraftViewer skin={skin.url} slim={skin.slim} zoom={false} cape={partner.cape?.image || null}
           cosmetic={kind === 'cosmetic' ? id : null} emote={kind === 'emote' ? id : null} />
-        <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-xs font-semibold text-white/40">Drag to turn</p>
+        <p className="pointer-events-none absolute inset-x-0 bottom-4 text-center text-xs font-semibold text-white/70">Drag to turn</p>
       </div>
       <div className="flex flex-col gap-5">
         <header>
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Lux Partner</p>
-          <h1 className="mt-2 break-words text-4xl font-black tracking-tight text-white">{partner.name}</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Lux Partner</p>
+          <h1 className="mt-2 break-words text-4xl font-extrabold tracking-tight text-white">{partner.name}</h1>
           {partner.bio && <p className="mt-3 whitespace-pre-line leading-relaxed text-gray-400">{partner.bio}</p>}
           {links.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
@@ -172,7 +172,7 @@ function Overview({ partner }) {
             <div className="grid gap-2 sm:grid-cols-2">
               {partner.items.map(i => (
                 <button key={i.item} type="button" aria-pressed={shown === i.item} onClick={() => setShown(s => (s === i.item ? null : i.item))}
-                  className={`rounded-2xl border px-4 py-3 text-left transition ${shown === i.item ? 'border-primary bg-primary/10' : 'border-white/8 bg-black/20 hover:border-white/25'}`}>
+                  className={`rounded-2xl border px-4 py-3 text-left transition ${shown === i.item ? 'border-primary bg-primary/10' : 'border-white/8 bg-well hover:border-white/25'}`}>
                   <span className="block text-sm font-bold text-white">{i.name}</span>
                   <span className="mt-0.5 block text-xs text-gray-500">{i.category}</span>
                 </button>

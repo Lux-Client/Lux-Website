@@ -46,7 +46,7 @@ const PLATFORMS = (links) => [
         <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701z"/>
       </svg>
     ),
-    color: '#d1d5db',
+    color: '#8b8b93',
     isMac: true,
   },
 ]
@@ -109,14 +109,14 @@ export default function DownloadModal({ isOpen, onClose, releaseData, initialTab
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className="relative z-10 w-full max-w-[480px] overflow-y-auto max-h-[90vh] rounded-2xl border border-white/8 bg-[#0f0f0f] shadow-[0_40px_120px_rgba(0,0,0,0.8)]"
+            className="relative z-10 w-full max-w-[480px] overflow-y-auto max-h-[90vh] rounded-2xl border border-white/8 bg-surface shadow-shot"
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/6 px-6 py-5">
               <div>
                 <h3 className="text-lg font-bold text-white">{tab === 'launcher' ? 'Download Lux Launcher' : 'Download Lux Client mod'}</h3>
                 {tab === 'launcher' && links.version && (
-                  <span className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-white/30">
+                  <span className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-white/60">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_4px_rgba(16,185,129,0.8)]" />
                     Latest: {links.version}
                   </span>
@@ -124,7 +124,7 @@ export default function DownloadModal({ isOpen, onClose, releaseData, initialTab
               </div>
               <button
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-white/30 transition-colors hover:bg-white/6 hover:text-white"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/6 hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -142,8 +142,8 @@ export default function DownloadModal({ isOpen, onClose, releaseData, initialTab
                   onClick={() => setTab(t.id)}
                   className={`rounded-lg px-3 py-2 text-left transition-colors ${tab === t.id ? 'bg-white/6' : 'hover:bg-white/[0.03]'}`}
                 >
-                  <div className={`text-sm font-bold ${tab === t.id ? 'text-primary' : 'text-white/60'}`}>{t.label}</div>
-                  <div className="text-[11px] text-white/30">{t.sub}</div>
+                  <div className={`text-sm font-bold ${tab === t.id ? 'text-primary' : 'text-white/80'}`}>{t.label}</div>
+                  <div className="text-[11px] text-white/60">{t.sub}</div>
                 </button>
               ))}
             </div>
@@ -170,9 +170,9 @@ export default function DownloadModal({ isOpen, onClose, releaseData, initialTab
                         </div>
                         <div className="flex-1 text-left">
                           <div className="text-sm font-semibold text-white">{plat.label}</div>
-                          <div className="text-xs text-white/30">{plat.sub}</div>
+                          <div className="text-xs text-white/60">{plat.sub}</div>
                         </div>
-                        <motion.div animate={{ rotate: macExpanded ? 90 : 0 }} className="text-white/20">
+                        <motion.div animate={{ rotate: macExpanded ? 90 : 0 }} className="text-white/60">
                           <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                           </svg>
@@ -188,7 +188,7 @@ export default function DownloadModal({ isOpen, onClose, releaseData, initialTab
                             className="overflow-hidden"
                           >
                             <div className="mt-1.5 rounded-xl border border-white/6 bg-white/[0.02] p-4 text-sm">
-                              <p className="text-white/40">macOS is currently not supported. We have no way to build and test the Mac version right now, so please use Windows or Linux for now.</p>
+                              <p className="text-white/70">macOS is currently not supported. We have no way to build and test the Mac version right now, so please use Windows or Linux for now.</p>
                             </div>
                           </motion.div>
                         )}
@@ -209,9 +209,9 @@ export default function DownloadModal({ isOpen, onClose, releaseData, initialTab
                     </div>
                     <div className="flex-1">
                       <div className="text-sm font-semibold text-white">{plat.label}</div>
-                      <div className="text-xs text-white/30">{plat.sub}</div>
+                      <div className="text-xs text-white/60">{plat.sub}</div>
                     </div>
-                    <Download className="h-3.5 w-3.5 text-white/20 transition-colors group-hover:text-white/50" />
+                    <Download className="h-3.5 w-3.5 text-white/60 transition-colors group-hover:text-white/50" />
                   </a>
                 )
               })}
@@ -219,19 +219,19 @@ export default function DownloadModal({ isOpen, onClose, releaseData, initialTab
 
             {/* CLI section */}
             <div className="border-t border-white/6 p-4">
-              <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-white/25">
+              <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.12em] text-white/60">
                 <Terminal className="h-3.5 w-3.5" />
                 Quick Install (CLI)
               </div>
               <div className="flex flex-col gap-2">
                 {CLI_CMDS.map(({ id, label, cmd }) => (
-                  <div key={id} className="rounded-xl border border-white/5 bg-black/30 p-3">
-                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-white/25">{label}</div>
+                  <div key={id} className="rounded-xl border border-white/5 bg-well p-3">
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-widest text-white/60">{label}</div>
                     <div className="flex items-center gap-2">
                       <code className="flex-1 break-all font-mono text-xs text-primary leading-relaxed">{cmd}</code>
                       <button
                         onClick={() => copy(cmd, id)}
-                        className="flex-shrink-0 rounded-md p-1.5 text-white/25 transition-colors hover:bg-white/5 hover:text-white"
+                        className="flex-shrink-0 rounded-md p-1.5 text-white/60 transition-colors hover:bg-white/5 hover:text-white"
                       >
                         {copied === id ? <Check className="h-3.5 w-3.5 text-primary" /> : <Copy className="h-3.5 w-3.5" />}
                       </button>

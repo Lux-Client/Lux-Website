@@ -1,57 +1,60 @@
 /** @type {import('tailwindcss').Config} */
+
+// Every colour is a variable from index.css, so the light and the dark theme share one set of
+// class names. "white" means "the text colour": dark on the light theme, light on the dark one.
+const token = name => `rgb(var(--${name}) / <alpha-value>)`
+
 export default {
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
+  darkMode: 'class',
   theme: {
     extend: {
       colors: {
-        primary: '#e27602',
-        'primary-dark': '#b85c00',
-        'primary-light': '#ff9d2e',
-        surface: '#111111',
-        'surface-2': '#161616',
-        'surface-3': '#1c1c1c',
-        background: '#080808',
-        border: 'rgba(255,255,255,0.07)',
+        white: token('fg'),
+        primary: token('accent'),
+        'primary-dark': token('accent-strong'),
+        'primary-light': token('accent-hover'),
+        surface: token('surface'),
+        'surface-2': token('surface-2'),
+        'surface-3': token('surface-3'),
+        background: token('bg'),
+        well: 'rgb(var(--fg) / 0.045)',
+        border: 'rgb(var(--fg) / 0.1)',
+        gray: {
+          200: token('gray-200'),
+          300: token('gray-300'),
+          400: token('gray-400'),
+          500: token('gray-500'),
+          600: token('gray-500'),
+        },
+      },
+      // Orange text needs more contrast than an orange button.
+      textColor: {
+        black: 'rgb(var(--on-accent) / <alpha-value>)',
+        primary: token('accent-text'),
+        'primary-light': token('accent-text'),
       },
       fontFamily: {
-        sans: ['Outfit', 'Inter', 'sans-serif'],
-        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+        sans: ['Figtree Variable', 'Figtree', 'system-ui', 'sans-serif'],
+        mono: ['JetBrains Mono Variable', 'JetBrains Mono', 'monospace'],
       },
+      opacity: { 3: '0.03', 4: '0.04', 6: '0.06', 8: '0.08', 12: '0.12', 14: '0.14', 18: '0.18' },
       boxShadow: {
-        'glow-sm':  '0 0 16px rgba(226,118,2,0.25)',
-        'glow':     '0 0 32px rgba(226,118,2,0.3)',
-        'glow-lg':  '0 0 64px rgba(226,118,2,0.2)',
-        'glow-xl':  '0 0 100px rgba(226,118,2,0.15)',
-        'card':     '0 1px 0 rgba(255,255,255,0.04) inset, 0 0 0 1px rgba(255,255,255,0.06)',
+        'glow-sm': 'none',
+        'glow': 'none',
+        'glow-lg': 'none',
+        'glow-xl': 'none',
+        'card': 'var(--shadow-card)',
+        'shot': 'var(--shadow-shot)',
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        'noise': "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E\")",
-      },
-      opacity: {
-        '3': '0.03',
-        '6': '0.06',
-        '8': '0.08',
-        '12': '0.12',
-        '14': '0.14',
-        '18': '0.18',
-      },
-      animation: {
-        'float':      'float 6s ease-in-out infinite',
-        'float-slow': 'float 9s ease-in-out infinite',
-        'pulse-slow': 'pulse 4s cubic-bezier(0.4,0,0.6,1) infinite',
-        'shimmer':    'shimmer 2s linear infinite',
-        'ping-slow':  'ping 3s cubic-bezier(0,0,0.2,1) infinite',
       },
       keyframes: {
-        float: {
-          '0%,100%': { transform: 'translateY(0px)' },
-          '50%':     { transform: 'translateY(-14px)' },
-        },
-        shimmer: {
-          '0%':   { backgroundPosition: '-200% 0' },
-          '100%': { backgroundPosition: '200% 0' },
-        },
+        'fade-up': { from: { opacity: 0, transform: 'translateY(16px)' }, to: { opacity: 1, transform: 'none' } },
+      },
+      animation: {
+        'fade-up': 'fade-up .6s cubic-bezier(.22,1,.36,1) both',
       },
     },
   },

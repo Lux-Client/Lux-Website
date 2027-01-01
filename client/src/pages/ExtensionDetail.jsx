@@ -161,9 +161,9 @@ export default function ExtensionDetail() {
     return (
       <PageShell>
         <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col items-center justify-center px-6 text-center">
-          <h1 className="text-4xl font-black text-white">Extension not found</h1>
+          <h1 className="text-4xl font-extrabold text-white">Extension not found</h1>
           <p className="mt-4 text-gray-400">{error || 'The requested extension could not be loaded.'}</p>
-          <Link to="/extensions" className="mt-8 rounded-xl bg-primary px-6 py-3 font-black text-black transition hover:bg-primary-dark">
+          <Link to="/extensions" className="mt-8 rounded-xl bg-primary px-6 py-3 font-extrabold text-black transition hover:bg-primary-dark">
             Back to marketplace
           </Link>
         </main>
@@ -180,10 +180,10 @@ export default function ExtensionDetail() {
 
           <div className="relative mx-auto grid max-w-7xl gap-8 px-6 lg:grid-cols-[1.5fr_0.8fr] lg:px-12">
             <div>
-              <Link to="/extensions" className="text-xs font-black uppercase tracking-[0.3em] text-primary/80 hover:text-primary">
+              <Link to="/extensions" className="text-xs font-extrabold uppercase tracking-[0.3em] text-primary/80 hover:text-primary">
                 Extensions
               </Link>
-              <h1 className="mt-5 text-5xl font-black tracking-tight text-white md:text-6xl">{extension.name}</h1>
+              <h1 className="mt-5 text-5xl font-extrabold tracking-tight text-white md:text-6xl">{extension.name}</h1>
               <p className="mt-5 max-w-3xl text-lg leading-8 text-gray-300">{extension.summary || extension.description || 'No summary provided.'}</p>
 
               <div className="mt-5 flex flex-wrap items-center gap-4">
@@ -203,9 +203,9 @@ export default function ExtensionDetail() {
               </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
-                <span className="rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-primary">{extension.type || 'extension'}</span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-gray-300">{extension.identifier}</span>
-                <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-gray-300">{latestVersion?.version || 'v1.0.0'}</span>
+                <span className="rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-primary">{extension.type || 'extension'}</span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-gray-300">{extension.identifier}</span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-gray-300">{latestVersion?.version || 'v1.0.0'}</span>
               </div>
 
               <div className="mt-8 flex flex-wrap gap-4">
@@ -214,7 +214,7 @@ export default function ExtensionDetail() {
                     <a
                       href={luxclientUrl || downloadHref}
                       onClick={() => { trackDownload(); setLuxHint(true); }}
-                      className="rounded-2xl bg-primary px-7 py-4 font-black text-black transition hover:bg-primary-dark"
+                      className="rounded-2xl bg-primary px-7 py-4 font-extrabold text-black transition hover:bg-primary-dark"
                     >
                       Open in Lux
                     </a>
@@ -237,7 +237,7 @@ export default function ExtensionDetail() {
                     )}
                   </>
                 ) : (
-                  <span className="rounded-2xl bg-white/5 px-7 py-4 font-black text-gray-500 opacity-50">
+                  <span className="rounded-2xl bg-white/5 px-7 py-4 font-extrabold text-gray-500 opacity-50">
                     Unavailable
                   </span>
                 )}
@@ -252,16 +252,16 @@ export default function ExtensionDetail() {
                 <Link to={`/u/${extension.developer}`} className="group flex items-center gap-4">
                   <img src={fixPath(extension.developer_avatar)} alt={extension.developer} className="h-16 w-16 rounded-2xl border border-white/10 object-cover" />
                   <div>
-                    <p className="text-xs font-black uppercase tracking-[0.2em] text-gray-500">Developer</p>
-                    <h2 className="mt-2 text-2xl font-black text-white transition-colors group-hover:text-primary">{extension.developer}</h2>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gray-500">Developer</p>
+                    <h2 className="mt-2 text-2xl font-extrabold text-white transition-colors group-hover:text-primary">{extension.developer}</h2>
                   </div>
                 </Link>
               ) : (
                 <div className="flex items-center gap-4">
                   <img src={fixPath(extension.developer_avatar)} alt="Developer" className="h-16 w-16 rounded-2xl border border-white/10 object-cover" />
                   <div>
-                    <p className="text-xs font-black uppercase tracking-[0.2em] text-gray-500">Developer</p>
-                    <h2 className="mt-2 text-2xl font-black text-white">Unknown</h2>
+                    <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gray-500">Developer</p>
+                    <h2 className="mt-2 text-2xl font-extrabold text-white">Unknown</h2>
                   </div>
                 </div>
               )}
@@ -278,23 +278,23 @@ export default function ExtensionDetail() {
 
         <section id="description" className="mx-auto grid max-w-7xl gap-8 px-6 py-16 lg:grid-cols-[1.5fr_0.8fr] lg:px-12">
           <article className="rounded-[2rem] border border-white/5 bg-surface/50 p-8 md:p-10">
-            <h2 className="mb-6 text-3xl font-black text-white">Overview</h2>
+            <h2 className="mb-6 text-3xl font-extrabold text-white">Overview</h2>
             <MarkdownContent content={extension.description || 'No description provided.'} />
           </article>
 
           <aside className="rounded-[2rem] border border-white/5 bg-surface/50 p-8">
-            <h2 className="text-2xl font-black text-white">Version History</h2>
+            <h2 className="text-2xl font-extrabold text-white">Version History</h2>
             <div className="mt-6 space-y-4">
               {(extension.versions?.length ? extension.versions : [{ version: latestVersion?.version || 'v1.0.0', created_at: extension.created_at, downloads: extension.downloads || 0 }]).slice(0, 5).map((version, index) => (
-                <div key={`${version.version}-${index}`} className="rounded-2xl border border-white/5 bg-black/20 p-4">
+                <div key={`${version.version}-${index}`} className="rounded-2xl border border-white/5 bg-well p-4">
                   <div className="flex items-center justify-between gap-4">
                     <div>
-                      <p className={`text-lg font-black ${index === 0 ? 'text-primary' : 'text-white'}`}>{version.version}</p>
+                      <p className={`text-lg font-extrabold ${index === 0 ? 'text-primary' : 'text-white'}`}>{version.version}</p>
                       <p className="mt-1 text-xs uppercase tracking-[0.2em] text-gray-500">{new Date(version.created_at).toLocaleDateString()}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-xs font-black uppercase tracking-[0.2em] text-gray-500">Downloads</p>
-                      <p className="mt-1 text-lg font-black text-white">{Number(version.downloads || 0).toLocaleString()}</p>
+                      <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gray-500">Downloads</p>
+                      <p className="mt-1 text-lg font-extrabold text-white">{Number(version.downloads || 0).toLocaleString()}</p>
                     </div>
                   </div>
                 </div>
@@ -305,7 +305,7 @@ export default function ExtensionDetail() {
 
         <section className="mx-auto max-w-7xl px-6 pb-24 lg:px-12">
           <div className="rounded-[2rem] border border-white/5 bg-surface/50 p-8 md:p-10">
-            <h2 className="mb-6 flex items-center gap-2 text-2xl font-black text-white">
+            <h2 className="mb-6 flex items-center gap-2 text-2xl font-extrabold text-white">
               <MessageSquare className="h-5 w-5 text-primary" />
               Comments <span className="text-gray-500">({comments.length})</span>
             </h2>
@@ -318,7 +318,7 @@ export default function ExtensionDetail() {
                   rows={3}
                   maxLength={1000}
                   placeholder="Share your thoughts on this project…"
-                  className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
+                  className="w-full rounded-xl border border-white/10 bg-well px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-primary/50 focus:ring-1 focus:ring-primary/20"
                 />
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-[11px] text-gray-600">{commentText.length}/1000</span>
@@ -401,9 +401,9 @@ export default function ExtensionDetail() {
 
 function Info({ label, value }) {
   return (
-    <div className="rounded-2xl border border-white/5 bg-black/20 p-4">
-      <p className="text-xs font-black uppercase tracking-[0.2em] text-gray-500">{label}</p>
-      <p className="mt-2 text-xl font-black text-white">{value}</p>
+    <div className="rounded-2xl border border-white/5 bg-well p-4">
+      <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gray-500">{label}</p>
+      <p className="mt-2 text-xl font-extrabold text-white">{value}</p>
     </div>
   )
 }
@@ -454,7 +454,7 @@ function ReportModal({ target, onClose, onSubmit }) {
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md" onClick={onClose}>
       <div
         onClick={e => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0f0f0f] p-6 shadow-[0_40px_120px_rgba(0,0,0,0.8)]"
+        className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6 shadow-shot"
       >
         <h3 className="mb-1 text-lg font-bold text-white">Report {target.type === 'comment' ? 'comment' : 'extension'}</h3>
         <p className="mb-4 text-sm text-gray-500">Tell us what's wrong. Our moderators will take a look.</p>
@@ -466,11 +466,11 @@ function ReportModal({ target, onClose, onSubmit }) {
             maxLength={500}
             required
             placeholder="e.g. this file contains malware, this comment is spam…"
-            className="w-full rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-red-400/50 focus:ring-1 focus:ring-red-400/20"
+            className="w-full rounded-xl border border-white/10 bg-well px-4 py-3 text-sm text-white outline-none transition placeholder:text-gray-600 focus:border-red-400/50 focus:ring-1 focus:ring-red-400/20"
           />
           {error && <p className="text-xs font-semibold text-red-400">{error}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={onClose} className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white/60 transition hover:text-white">
+            <button type="button" onClick={onClose} className="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-white/80 transition hover:text-white">
               Cancel
             </button>
             <button type="submit" disabled={submitting || !reason.trim()} className="rounded-xl bg-red-500 px-5 py-2 text-sm font-bold text-white transition hover:bg-red-600 disabled:opacity-40">

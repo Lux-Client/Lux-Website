@@ -48,9 +48,9 @@ export default function DeveloperProfile() {
           <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <User className="h-6 w-6" />
           </div>
-          <h1 className="text-4xl font-black text-white">Profile not found</h1>
+          <h1 className="text-4xl font-extrabold text-white">Profile not found</h1>
           <p className="mt-4 text-gray-400">{error || 'This creator profile is private or does not exist.'}</p>
-          <Link to="/extensions" className="mt-8 rounded-xl bg-primary px-6 py-3 font-black text-black transition hover:bg-primary-dark">
+          <Link to="/extensions" className="mt-8 rounded-xl bg-primary px-6 py-3 font-extrabold text-black transition hover:bg-primary-dark">
             Back to marketplace
           </Link>
         </main>
@@ -78,7 +78,7 @@ export default function DeveloperProfile() {
             />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                <h1 className="text-3xl font-black text-white">{user.username}</h1>
+                <h1 className="text-3xl font-extrabold text-white">{user.username}</h1>
                 {user.role === 'admin' && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-primary">
                     <ShieldCheck className="h-3 w-3" /> Team
@@ -100,15 +100,15 @@ export default function DeveloperProfile() {
           </div>
 
           {/* Projects */}
-          <h2 className="mb-4 text-xl font-black text-white">Published Projects</h2>
+          <h2 className="mb-4 text-xl font-extrabold text-white">Published Projects</h2>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {extensions.map(ext => (
               <Link
                 key={ext.identifier}
                 to={`/extensions/${ext.identifier}`}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-[#0f0f0f] transition-all duration-300 hover:-translate-y-1 hover:border-white/10 hover:shadow-[0_20px_60px_rgba(0,0,0,0.5)]"
+                className="group flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-surface transition-all duration-300 hover:-translate-y-1 hover:border-white/10 "
               >
-                <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary/8 via-[#111] to-[#111]">
+                <div className="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-primary/8 via-surface to-surface">
                   {ext.banner_path ? (
                     <img
                       src={fixPath(ext.banner_path)}
@@ -118,16 +118,16 @@ export default function DeveloperProfile() {
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center">
-                      <Image className="h-8 w-8 text-white/10" />
+                      <Image className="h-8 w-8 text-white/60" />
                     </div>
                   )}
-                  <span className="absolute left-3 top-3 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white/60 backdrop-blur-sm">
+                  <span className="absolute dark left-3 top-3 rounded-full border border-white/10 bg-black/60 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-white/80 backdrop-blur-sm">
                     {ext.type || 'extension'}
                   </span>
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <h3 className="mb-2 text-base font-bold text-white">{ext.name}</h3>
-                  <p className="flex-1 text-sm leading-relaxed text-white/40 line-clamp-2">{ext.summary || 'No description available.'}</p>
+                  <p className="flex-1 text-sm leading-relaxed text-white/70 line-clamp-2">{ext.summary || 'No description available.'}</p>
                   <div className="mt-4 flex items-center gap-1.5 border-t border-white/5 pt-4 text-xs font-bold text-primary">
                     View details <ExternalLink className="h-3 w-3" />
                   </div>

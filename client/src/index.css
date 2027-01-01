@@ -1,8 +1,48 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Colours of both themes. tailwind.config.js turns them into class names. */
+:root {
+  color-scheme: light;
+  --bg: 251 248 251;
+  --surface: 255 255 255;
+  --surface-2: 246 241 246;
+  --surface-3: 237 230 238;
+  --fg: 29 20 34;
+  --gray-200: 52 42 58;
+  --gray-300: 68 57 74;
+  --gray-400: 88 77 95;
+  --gray-500: 104 92 111;
+  --accent: 242 138 29;
+  --accent-hover: 250 158 62;
+  --accent-strong: 206 106 6;
+  --accent-text: 166 78 0;
+  --on-accent: 32 18 4;
+  --wash-1: 255 214 232;
+  --wash-2: 255 226 190;
+  --shadow-card: 0 1px 2px rgb(60 30 70 / 0.05), 0 8px 24px rgb(60 30 70 / 0.05);
+  --shadow-shot: 0 2px 6px rgb(60 30 70 / 0.1), 0 30px 70px rgb(60 30 70 / 0.2);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: 18 14 21;
+  --surface: 27 22 31;
+  --surface-2: 35 29 40;
+  --surface-3: 45 38 51;
+  --fg: 246 241 248;
+  --gray-200: 226 219 230;
+  --gray-300: 205 196 210;
+  --gray-400: 176 166 182;
+  --gray-500: 150 140 157;
+  --accent-text: 255 166 77;
+  --accent-strong: 242 138 29;
+  --wash-1: 74 30 62;
+  --wash-2: 76 42 16;
+  --shadow-card: none;
+  --shadow-shot: 0 30px 80px rgb(0 0 0 / 0.5);
+}
 
 @layer base {
   html {
@@ -12,75 +52,79 @@
   }
 
   body {
-    background-color: #080808;
-    color: #e8e8e8;
-    font-family: 'Outfit', 'Inter', sans-serif;
+    background-color: rgb(var(--bg));
+    color: rgb(var(--fg));
+    font-family: 'Figtree Variable', 'Figtree', system-ui, sans-serif;
     overflow-x: hidden;
   }
 
   ::selection {
-    background-color: rgba(226, 118, 2, 0.28);
-    color: #fff;
+    background-color: rgb(var(--accent) / 0.35);
   }
 
-  * {
-    box-sizing: border-box;
-  }
-
-  /* The opened list is drawn by the browser: without its own colors it is white with our white text. */
-  select {
-    color-scheme: dark;
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent-text));
+    outline-offset: 2px;
   }
 
   select option,
   select optgroup {
-    background-color: #161616;
-    color: #e8e8e8;
+    background-color: rgb(var(--surface));
+    color: rgb(var(--fg));
   }
 }
 
 @layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-6xl px-5 lg:px-8;
+  }
+
   .input {
-    @apply w-full rounded-xl border border-white/10 bg-surface px-4 py-3 text-white outline-none transition-all
-      focus:border-primary/60 focus:ring-2 focus:ring-primary/10 placeholder:text-white/20;
+    @apply w-full rounded-xl border border-white/15 bg-surface px-4 py-3 text-white outline-none transition-colors
+      focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-white/50;
   }
 
   .btn-primary {
-    @apply relative overflow-hidden rounded-xl bg-primary px-6 py-3 text-sm font-bold text-black
-      transition-all hover:bg-primary-light active:scale-[0.97] shadow-glow-sm hover:shadow-glow;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-[15px] font-bold text-black
+      transition hover:bg-primary-light active:scale-[0.98];
   }
 
   .btn-ghost {
-    @apply rounded-xl border border-white/8 bg-white/4 px-6 py-3 text-sm font-semibold text-white/80
-      transition-all hover:bg-white/8 hover:text-white hover:border-white/14 active:scale-[0.97];
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-surface px-5 py-3 text-[15px] font-semibold text-white
+      transition hover:bg-surface-2 active:scale-[0.98];
   }
 
   .card {
-    @apply rounded-2xl border border-white/6 bg-surface shadow-card;
+    @apply rounded-2xl border border-white/10 bg-surface shadow-card;
   }
 
   .section-label {
-    @apply inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/8
-      px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.15em] text-primary;
+    @apply inline-flex items-center gap-2 text-sm font-semibold text-primary;
   }
 
   .section-title {
-    @apply text-4xl font-black tracking-tight text-white md:text-5xl lg:text-6xl;
+    @apply text-[2rem] font-extrabold leading-[1.1] tracking-[-0.02em] text-white md:text-[2.75rem];
+    text-wrap: balance;
   }
 
   .section-subtitle {
-    @apply text-base text-white/45 md:text-lg max-w-2xl mx-auto;
+    @apply max-w-[38rem] text-lg leading-relaxed text-white/70;
+    text-wrap: pretty;
+  }
+
+  .text-link {
+    @apply font-semibold text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary;
   }
 
   /* Markdown */
   .markdown-content {
-    @apply text-base leading-8 text-white/60;
+    @apply text-base leading-8 text-white/75;
   }
   .markdown-content > * + * { @apply mt-5; }
   .markdown-content h1,
   .markdown-content h2,
   .markdown-content h3,
-  .markdown-content h4 { @apply font-black text-white; }
+  .markdown-content h4 { @apply font-bold text-white; }
   .markdown-content h1 { @apply text-4xl; }
   .markdown-content h2 { @apply text-2xl; }
   .markdown-content h3 { @apply text-xl; }
@@ -92,7 +136,7 @@
     @apply rounded-md bg-primary/10 px-1.5 py-0.5 text-sm text-primary font-mono;
   }
   .markdown-content pre {
-    @apply overflow-x-auto rounded-xl border border-white/6 bg-black/40 p-5;
+    @apply overflow-x-auto rounded-xl border border-white/6 bg-well p-5;
   }
   .markdown-content pre code { @apply bg-transparent p-0 text-sm text-primary; }
   .markdown-content blockquote {
@@ -109,62 +153,50 @@
 }
 
 @layer utilities {
-  .text-gradient {
-    background: linear-gradient(135deg, #e27602 0%, #ff9d2e 50%, #e27602 100%);
-    background-size: 200% auto;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
+  /* Kept for the inner pages: the accent word in a headline, one plain colour. */
+  .text-gradient,
   .text-gradient-static {
-    background: linear-gradient(135deg, #e27602, #ff9d2e);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+    color: rgb(var(--accent-text));
   }
 
-  .border-white\/8  { border-color: rgba(255,255,255,0.08); }
-  .border-white\/14 { border-color: rgba(255,255,255,0.14); }
-  .bg-white\/4      { background-color: rgba(255,255,255,0.04); }
-  .bg-white\/6      { background-color: rgba(255,255,255,0.06); }
-  .bg-white\/8      { background-color: rgba(255,255,255,0.08); }
-  .bg-primary\/8    { background-color: rgba(226,118,2,0.08); }
-
-  .noise-overlay::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-    opacity: 0.025;
-    pointer-events: none;
-    z-index: 0;
+  .hero-wash {
+    background:
+      radial-gradient(46rem 30rem at 22% 0%, rgb(var(--wash-1) / 0.75), transparent 70%),
+      radial-gradient(46rem 30rem at 80% 6%, rgb(var(--wash-2) / 0.75), transparent 70%);
   }
 }
 
-/* Scrollbar */
-::-webkit-scrollbar       { width: 5px; }
-::-webkit-scrollbar-track { background: #080808; }
-::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: #e27602; }
+/* Status colours were picked for a dark page; on the light theme their text needs darker tones. */
+html:not(.dark) .text-red-200\/70,
+html:not(.dark) .text-red-200\/90,
+html:not(.dark) .text-red-300,
+html:not(.dark) .text-red-300\/70,
+html:not(.dark) .text-red-300\/80,
+html:not(.dark) .text-red-300\/90,
+html:not(.dark) .text-red-400,
+html:not(.dark) .text-red-400\/60 { color: rgb(178 32 32); }
+html:not(.dark) .text-amber-200,
+html:not(.dark) .text-amber-200\/60,
+html:not(.dark) .text-amber-200\/80,
+html:not(.dark) .text-amber-200\/85,
+html:not(.dark) .text-amber-300,
+html:not(.dark) .text-amber-300\/90,
+html:not(.dark) .text-amber-400,
+html:not(.dark) .text-amber-400\/80,
+html:not(.dark) .text-amber-400\/90 { color: rgb(140 76 0); }
+html:not(.dark) .text-orange-400 { color: rgb(160 72 0); }
+html:not(.dark) .text-emerald-200,
+html:not(.dark) .text-emerald-300,
+html:not(.dark) .text-emerald-400 { color: rgb(4 108 68); }
+html:not(.dark) .text-green-400\/90 { color: rgb(4 108 68); }
+html:not(.dark) .text-sky-300,
+html:not(.dark) .text-sky-400 { color: rgb(14 92 150); }
+html:not(.dark) .text-blue-400 { color: rgb(30 84 180); }
 
-/* Grid pattern helper */
-.bg-grid {
-  background-image:
-    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
-  background-size: 40px 40px;
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-/* Shine animation for buttons */
-.shine::before {
-  content: '';
-  position: absolute;
-  top: 0; left: -100%;
-  width: 60%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
-  transform: skewX(-20deg);
-  transition: left 0.5s;
-}
-.shine:hover::before { left: 150%; }
+/* Boxes that stay dark in the light theme (3D previews) keep the bright status colours. */
+html:not(.dark) .dark .text-red-300\/80 { color: rgb(252 165 165 / 0.8); }

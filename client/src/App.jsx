@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import ScrollManager from './components/ScrollManager'
+import { ThemeSync } from './hooks/useTheme'
 import AdminPanel from './pages/AdminPanel'
 import AnalyticsOptOut from './pages/AnalyticsOptOut'
 import AuthorizeDevice from './pages/AuthorizeDevice'
@@ -22,6 +23,7 @@ import Extensions from './pages/Extensions'
 import Imprint from './pages/Imprint'
 import LandingPage from './pages/LandingPage'
 import LuxClientMod from './pages/LuxClientMod'
+import LuxLauncher from './pages/LuxLauncher'
 import Maintenance from './pages/Maintenance'
 import Login from './pages/Login'
 import Register from './pages/Register'
@@ -45,12 +47,14 @@ const CapeDetail = lazy(() => import('./pages/CapeDetail'))
 export default function App() {
   return (
     <BrowserRouter>
+      <ThemeSync />
       <ScrollManager />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/extensions" element={<Extensions />} />
         <Route path="/extensions/:id" element={<ExtensionDetail />} />
         <Route path="/client" element={<LuxClientMod />} />
+        <Route path="/launcher" element={<LuxLauncher />} />
         <Route path="/mod" element={<Navigate to="/client" replace />} />
         <Route path="/capes" element={<Capes />} />
         <Route path="/redeem" element={<Redeem />} />

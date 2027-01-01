@@ -16,8 +16,8 @@ const inputClass = 'w-full rounded-xl border border-white/8 bg-white/4 px-3.5 py
 function Stat({ icon: Icon, label, value }) {
   return (
     <div className="rounded-xl border border-white/6 bg-white/3 p-3.5">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/30"><Icon className="h-3.5 w-3.5" /> {label}</p>
-      <p className="mt-1 text-lg font-black text-white">{value}</p>
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/60"><Icon className="h-3.5 w-3.5" /> {label}</p>
+      <p className="mt-1 text-lg font-extrabold text-white">{value}</p>
     </div>
   )
 }
@@ -89,7 +89,7 @@ export default function CapeDetail() {
   return (
     <PageShell>
       <main className="mx-auto max-w-7xl px-5 pb-24 pt-28 lg:px-10">
-        <Link to="/capes" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-white/40 transition hover:text-white">
+        <Link to="/capes" className="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-white/70 transition hover:text-white">
           <ArrowLeft className="h-4 w-4" /> All capes
         </Link>
 
@@ -106,22 +106,22 @@ export default function CapeDetail() {
         ) : (
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
             {/* 3D preview */}
-            <section className="relative overflow-hidden rounded-2xl border border-white/6 bg-[radial-gradient(circle_at_50%_35%,#2c2c38,#0d0d10_70%)]">
+            <section className="dark relative overflow-hidden rounded-2xl border border-white/6 bg-[radial-gradient(circle_at_50%_35%,#2c2c38,#0d0d10_70%)]">
               <div className="h-[460px] md:h-[560px]">
                 <MinecraftViewer skin={skin.url} slim={skin.slim} cape={cape.image} autoRotate={spin} />
               </div>
               <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-4">
-                <span className="rounded-full bg-black/40 px-3 py-1 text-[11px] font-semibold text-white/50 backdrop-blur">Drag to turn · scroll to zoom</span>
+                <span className="rounded-full bg-well px-3 py-1 text-[11px] font-semibold text-white/70 backdrop-blur">Drag to turn · scroll to zoom</span>
                 <button
                   onClick={() => setSpin(v => !v)}
-                  className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full bg-black/40 text-white/60 backdrop-blur transition hover:text-white"
+                  className="pointer-events-auto grid h-8 w-8 place-items-center rounded-full bg-well text-white/80 backdrop-blur transition hover:text-white"
                   title={spin ? 'Stop turning' : 'Turn'}
                 >
                   {spin ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                 </button>
               </div>
-              <div className="border-t border-white/6 bg-black/30 p-4">
-                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-white/30">Try it on your skin</label>
+              <div className="border-t border-white/6 bg-well p-4">
+                <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-white/60">Try it on your skin</label>
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     value={name === 'MHF_Steve' ? '' : name}
@@ -136,7 +136,7 @@ export default function CapeDetail() {
                         <button
                           key={p.uuid}
                           onClick={() => { setTyped(true); setName(p.name) }}
-                          className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${name === p.name ? 'border-primary bg-primary/15 text-primary' : 'border-white/8 bg-white/4 text-white/60 hover:text-white'}`}
+                          className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${name === p.name ? 'border-primary bg-primary/15 text-primary' : 'border-white/8 bg-white/4 text-white/80 hover:text-white'}`}
                         >
                           {p.name}
                         </button>
@@ -151,17 +151,17 @@ export default function CapeDetail() {
 
             {/* Details */}
             <section className="flex flex-col gap-5">
-              <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-6">
+              <div className="rounded-2xl border border-white/6 bg-surface p-6">
                 <div className="section-label mb-3">Lux Cape</div>
-                <h1 className="break-words text-3xl font-black tracking-tight text-white md:text-4xl">{cape.title}</h1>
+                <h1 className="break-words text-3xl font-extrabold tracking-tight text-white md:text-4xl">{cape.title}</h1>
                 <Link to={`/u/${encodeURIComponent(cape.author)}`} className="mt-4 flex items-center gap-3 rounded-xl border border-white/6 bg-white/3 p-3 transition hover:border-white/12">
                   {cape.authorAvatar
                     ? <img src={cape.authorAvatar} alt="" className="h-10 w-10 rounded-full object-cover" referrerPolicy="no-referrer" />
                     : <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/15 text-primary"><User className="h-5 w-5" /></span>}
                   <div className="min-w-0">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-white/30">Created by</p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">Created by</p>
                     <p className="truncate font-bold text-white">{cape.author}</p>
-                    <p className="text-xs text-white/35">{cape.authorCapes} cape{cape.authorCapes === 1 ? '' : 's'} · worn {cape.authorUses}× in total</p>
+                    <p className="text-xs text-white/60">{cape.authorCapes} cape{cape.authorCapes === 1 ? '' : 's'} · worn {cape.authorUses}× in total</p>
                   </div>
                 </Link>
                 <div className="mt-4 grid grid-cols-3 gap-2.5">
@@ -178,24 +178,24 @@ export default function CapeDetail() {
                       Wear this cape
                     </button>
                   ) : (
-                    <p className="text-sm text-white/40">Sign in on the <Link to="/capes" className="text-primary hover:underline">Capes page</Link> to wear it.</p>
+                    <p className="text-sm text-white/70">Sign in on the <Link to="/capes" className="text-primary hover:underline">Capes page</Link> to wear it.</p>
                   )}
-                  <a href={cape.image} target="_blank" rel="noreferrer" className="text-sm font-semibold text-white/40 transition hover:text-white">Open picture</a>
+                  <a href={cape.image} target="_blank" rel="noreferrer" className="text-sm font-semibold text-white/70 transition hover:text-white">Open picture</a>
                 </div>
                 {notice && <div className="mt-4"><Notice notice={notice} /></div>}
-                <p className="mt-5 text-xs leading-relaxed text-white/30">
+                <p className="mt-5 text-xs leading-relaxed text-white/60">
                   Every Lux player sees this cape on you in game, on any server. The Lux team checked the picture before it went public.
                 </p>
               </div>
 
               {cape.more?.length > 0 && (
-                <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-6">
+                <div className="rounded-2xl border border-white/6 bg-surface p-6">
                   <p className="mb-3 font-bold text-white">More from {cape.author}</p>
                   <div className="grid grid-cols-3 gap-3">
                     {cape.more.map(m => (
                       <Link key={m.id} to={`/capes/${m.id}`} className="group flex flex-col items-center gap-2 rounded-xl bg-white/3 p-3 transition hover:bg-white/6">
                         <CapePreview src={m.image} className="!h-20 !w-[50px]" />
-                        <span className="w-full truncate text-center text-xs font-semibold text-white/60 group-hover:text-white">{m.title}</span>
+                        <span className="w-full truncate text-center text-xs font-semibold text-white/80 group-hover:text-white">{m.title}</span>
                       </Link>
                     ))}
                   </div>

@@ -57,15 +57,15 @@ function StatusBadge({ status }) {
 
 function StatCard({ icon: Icon, label, value, color = '#e27602', loading = false }) {
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-white/6 bg-[#0f0f0f] p-5">
+    <div className="flex items-center gap-4 rounded-2xl border border-white/6 bg-surface p-5">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: color + '15', color }}>
         <Icon className="h-4 w-4" />
       </div>
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/30">{label}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-white/60">{label}</p>
         {loading
           ? <div className="mt-1 h-7 w-12 animate-pulse rounded-lg bg-white/8" />
-          : <p className="mt-0.5 text-2xl font-black text-white tabular-nums">{value}</p>}
+          : <p className="mt-0.5 text-2xl font-extrabold text-white tabular-nums">{value}</p>}
       </div>
     </div>
   )
@@ -167,8 +167,8 @@ export default function DeveloperHome() {
           <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <Puzzle className="h-7 w-7" />
           </div>
-          <h1 className="text-3xl font-black text-white md:text-4xl">Sign in to publish</h1>
-          <p className="mt-3 max-w-md text-base text-white/40">
+          <h1 className="text-3xl font-extrabold text-white md:text-4xl">Sign in to publish</h1>
+          <p className="mt-3 max-w-md text-base text-white/70">
             The developer area is where you upload extensions and themes, and track how they are doing.
           </p>
           <a
@@ -191,16 +191,16 @@ export default function DeveloperHome() {
           <motion.div variants={fadeUp}>
             <Link
               to="/dashboard"
-              className="mb-4 flex w-fit items-center gap-1.5 text-xs font-semibold text-white/35 transition-colors hover:text-white"
+              className="mb-4 flex w-fit items-center gap-1.5 text-xs font-semibold text-white/60 transition-colors hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Back to your account
             </Link>
 
-            <div className="flex flex-col gap-4 rounded-2xl border border-white/6 bg-[#0f0f0f] p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 rounded-2xl border border-white/6 bg-surface p-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Developer</p>
-                <h1 className="mt-1 text-xl font-black text-white">Your projects</h1>
-                <p className="mt-0.5 text-xs text-white/35">
+                <h1 className="mt-1 text-xl font-extrabold text-white">Your projects</h1>
+                <p className="mt-0.5 text-xs text-white/60">
                   Publish extensions and themes, and see how they perform.
                 </p>
               </div>
@@ -213,13 +213,13 @@ export default function DeveloperHome() {
                 </button>
                 <Link
                   to={`/u/${auth.user?.username}`}
-                  className="flex items-center gap-1.5 rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-semibold text-white/60 transition-colors hover:bg-white/8 hover:text-white"
+                  className="flex items-center gap-1.5 rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-semibold text-white/80 transition-colors hover:bg-white/8 hover:text-white"
                 >
                   <ExternalLink className="h-3.5 w-3.5" /> Public page
                 </Link>
                 <Link
                   to="/docs/extension"
-                  className="flex items-center gap-1.5 rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-semibold text-white/60 transition-colors hover:bg-white/8 hover:text-white"
+                  className="flex items-center gap-1.5 rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-semibold text-white/80 transition-colors hover:bg-white/8 hover:text-white"
                 >
                   Docs
                 </Link>
@@ -252,20 +252,20 @@ export default function DeveloperHome() {
           {/* ── Charts ── */}
           {projects.length > 0 && (
             <motion.div variants={fadeUp} className="grid gap-4 lg:grid-cols-[1fr_340px]">
-              <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-5">
+              <div className="rounded-2xl border border-white/6 bg-surface p-5">
                 <p className="mb-4 text-sm font-bold text-white">Downloads by project</p>
                 <div className="h-56">
                   {stats.downloads > 0
                     ? <Bar data={downloadsChart} options={CHART_BASE} />
                     : (
                       <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-                        <TrendingUp className="h-6 w-6 text-white/10" />
-                        <p className="text-xs text-white/25">No downloads recorded yet</p>
+                        <TrendingUp className="h-6 w-6 text-white/60" />
+                        <p className="text-xs text-white/60">No downloads recorded yet</p>
                       </div>
                     )}
                 </div>
               </div>
-              <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-5">
+              <div className="rounded-2xl border border-white/6 bg-surface p-5">
                 <p className="mb-4 text-sm font-bold text-white">Review status</p>
                 <div className="h-56"><Doughnut data={statusChart} options={DONUT_BASE} /></div>
               </div>
@@ -273,15 +273,15 @@ export default function DeveloperHome() {
           )}
 
           {/* ── Projects ── */}
-          <motion.div variants={fadeUp} className="rounded-2xl border border-white/6 bg-[#0f0f0f]">
+          <motion.div variants={fadeUp} className="rounded-2xl border border-white/6 bg-surface">
             <div className="flex items-center justify-between gap-3 border-b border-white/5 px-5 py-4">
               <div>
                 <h2 className="text-sm font-bold text-white">All projects</h2>
-                <p className="text-xs text-white/30">{stats.total} uploaded</p>
+                <p className="text-xs text-white/60">{stats.total} uploaded</p>
               </div>
               <button
                 onClick={() => setNewProjectOpen(true)}
-                className="flex items-center gap-1.5 rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-semibold text-white/60 transition-colors hover:bg-white/8 hover:text-white"
+                className="flex items-center gap-1.5 rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-semibold text-white/80 transition-colors hover:bg-white/8 hover:text-white"
               >
                 <Plus className="h-3.5 w-3.5" /> Add
               </button>
@@ -295,9 +295,9 @@ export default function DeveloperHome() {
               ) : projects.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 py-14 text-center">
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/4">
-                    <Puzzle className="h-5 w-5 text-white/15" />
+                    <Puzzle className="h-5 w-5 text-white/60" />
                   </div>
-                  <p className="text-sm text-white/30">You have not published anything yet.</p>
+                  <p className="text-sm text-white/60">You have not published anything yet.</p>
                   <button
                     onClick={() => setNewProjectOpen(true)}
                     className="rounded-xl border border-primary/15 bg-primary/10 px-4 py-2 text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-black"
@@ -322,7 +322,7 @@ export default function DeveloperHome() {
                           />
                         ) : (
                           <div className="flex h-full items-center justify-center">
-                            <ImageIcon className="h-4 w-4 text-white/10" />
+                            <ImageIcon className="h-4 w-4 text-white/60" />
                           </div>
                         )}
                       </div>
@@ -332,13 +332,13 @@ export default function DeveloperHome() {
                           <p className="truncate text-sm font-semibold text-white">{project.name}</p>
                           <StatusBadge status={project.status} />
                         </div>
-                        <p className="mt-1 line-clamp-1 text-xs text-white/30">
+                        <p className="mt-1 line-clamp-1 text-xs text-white/60">
                           {project.summary || project.description || 'No description'}
                         </p>
-                        <div className="mt-1.5 flex items-center gap-2 text-xs text-white/25">
+                        <div className="mt-1.5 flex items-center gap-2 text-xs text-white/60">
                           <Download className="h-3 w-3" />
                           {Number(project.downloads || 0).toLocaleString()}
-                          <span className="text-white/10">·</span>
+                          <span className="text-white/60">·</span>
                           <span className="capitalize">{project.type || 'extension'}</span>
                         </div>
                       </div>
@@ -346,7 +346,7 @@ export default function DeveloperHome() {
                       <div className="flex shrink-0 items-center gap-1.5">
                         <Link
                           to={`/extensions/${project.identifier || project.id}`}
-                          className="flex items-center gap-1 rounded-lg border border-white/8 bg-white/4 px-2.5 py-1.5 text-[11px] font-semibold text-white/50 transition-colors hover:text-white"
+                          className="flex items-center gap-1 rounded-lg border border-white/8 bg-white/4 px-2.5 py-1.5 text-[11px] font-semibold text-white/70 transition-colors hover:text-white"
                         >
                           <ExternalLink className="h-3 w-3" /> View
                         </Link>
@@ -404,16 +404,16 @@ function NewProjectModal({ isOpen, onClose }) {
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 10 }}
             transition={{ type: 'spring', damping: 28, stiffness: 320 }}
-            className="relative z-10 w-full max-w-md rounded-2xl border border-white/8 bg-[#0f0f0f] shadow-[0_40px_120px_rgba(0,0,0,0.8)]"
+            className="relative z-10 w-full max-w-md rounded-2xl border border-white/8 bg-surface shadow-shot"
           >
             <div className="flex items-center justify-between border-b border-white/6 px-6 py-5">
               <h3 className="text-lg font-bold text-white">New project</h3>
-              <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-white/30 transition-colors hover:bg-white/6 hover:text-white">
+              <button onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-white/60 transition-colors hover:bg-white/6 hover:text-white">
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="flex flex-col gap-3 p-5">
-              <p className="text-sm text-white/40">What would you like to submit?</p>
+              <p className="text-sm text-white/70">What would you like to submit?</p>
               {options.map(option => (
                 <Link
                   key={option.to}
@@ -425,9 +425,9 @@ function NewProjectModal({ isOpen, onClose }) {
                   </div>
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-white">{option.title}</div>
-                    <div className="text-xs text-white/30">{option.hint}</div>
+                    <div className="text-xs text-white/60">{option.hint}</div>
                   </div>
-                  <ChevronRight className="h-4 w-4 text-white/15 transition-colors group-hover:text-primary" />
+                  <ChevronRight className="h-4 w-4 text-white/60 transition-colors group-hover:text-primary" />
                 </Link>
               ))}
             </div>
@@ -452,16 +452,16 @@ function DeleteProjectModal({ project, username, onCancel, onConfirm }) {
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={onCancel} />
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-white/10 bg-[#141414] p-6">
+      <div className="relative z-10 w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6">
         <h3 className="text-lg font-bold text-white">Delete “{project.name}”?</h3>
-        <p className="mt-2 text-sm leading-relaxed text-white/50">
+        <p className="mt-2 text-sm leading-relaxed text-white/70">
           The project, all its versions and its uploaded files are removed permanently.
           Anyone who already installed it keeps their copy.
         </p>
 
         <label className="mt-4 flex flex-col gap-1.5">
-          <span className="text-xs font-semibold text-white/40">
-            Type <span className="font-mono text-white/70">{expected}</span> to confirm
+          <span className="text-xs font-semibold text-white/70">
+            Type <span className="font-mono text-white/80">{expected}</span> to confirm
           </span>
           <input
             autoFocus
@@ -473,7 +473,7 @@ function DeleteProjectModal({ project, username, onCancel, onConfirm }) {
         </label>
 
         <div className="mt-5 flex justify-end gap-2">
-          <button onClick={onCancel} className="rounded-xl px-3 py-2 text-sm text-white/40 transition-colors hover:text-white">
+          <button onClick={onCancel} className="rounded-xl px-3 py-2 text-sm text-white/70 transition-colors hover:text-white">
             Cancel
           </button>
           <button

@@ -68,8 +68,8 @@ function CodeEntry() {
   return (
     <PageShell>
       <main className="mx-auto flex min-h-[70vh] max-w-xl flex-col items-center justify-center px-4 pt-24 text-center sm:px-6">
-        <p className="text-xs font-black uppercase tracking-[0.3em] text-primary/80">Modpack Code</p>
-        <h1 className="mt-4 text-4xl font-black text-white">What&apos;s inside a code?</h1>
+        <p className="text-xs font-extrabold uppercase tracking-[0.3em] text-primary/80">Modpack Code</p>
+        <h1 className="mt-4 text-4xl font-extrabold text-white">What&apos;s inside a code?</h1>
         <p className="mt-4 text-gray-400">
           Enter a Lux Launcher modpack code to see its mods, resource packs, shaders and settings before installing anything.
         </p>
@@ -91,7 +91,7 @@ function CodeEntry() {
           <button
             type="submit"
             disabled={!valid}
-            className="rounded-2xl bg-primary px-7 py-4 font-black text-black transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-2xl bg-primary px-7 py-4 font-extrabold text-black transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-40"
           >
             Show
           </button>
@@ -197,9 +197,9 @@ function CodePreviewPage({ code }) {
     return (
       <PageShell>
         <main className="mx-auto flex min-h-[70vh] max-w-3xl flex-col items-center justify-center px-4 text-center sm:px-6">
-          <h1 className="text-4xl font-black text-white">Code not found</h1>
+          <h1 className="text-4xl font-extrabold text-white">Code not found</h1>
           <p className="mt-4 text-gray-400">{error || 'The requested code could not be loaded.'}</p>
-          <Link to="/code" className="mt-8 rounded-xl bg-primary px-6 py-3 font-black text-black transition hover:bg-primary-dark">
+          <Link to="/code" className="mt-8 rounded-xl bg-primary px-6 py-3 font-extrabold text-black transition hover:bg-primary-dark">
             Try another code
           </Link>
         </main>
@@ -229,7 +229,7 @@ function CodePreviewPage({ code }) {
 
           <div className="relative mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1.5fr_0.8fr] lg:px-12">
             <div className="min-w-0">
-              <p className="text-xs font-black uppercase tracking-[0.3em] text-primary/80">Shared Modpack</p>
+              <p className="text-xs font-extrabold uppercase tracking-[0.3em] text-primary/80">Shared Modpack</p>
 
               <div className="mt-5 flex items-center gap-5">
                 {pack.icon ? (
@@ -239,24 +239,24 @@ function CodePreviewPage({ code }) {
                     <Package className="h-9 w-9 text-primary" />
                   </div>
                 )}
-                <h1 className="min-w-0 break-words text-4xl font-black tracking-tight text-white md:text-5xl">{pack.name}</h1>
+                <h1 className="min-w-0 break-words text-4xl font-extrabold tracking-tight text-white md:text-5xl">{pack.name}</h1>
               </div>
 
               <div className="mt-6 flex flex-wrap gap-3">
                 {pack.loader && (
-                  <span className="rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-primary">{pack.loader}</span>
+                  <span className="rounded-full border border-primary/20 bg-primary/10 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-primary">{pack.loader}</span>
                 )}
                 {pack.version && (
-                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-black uppercase tracking-[0.2em] text-gray-300">Minecraft {pack.version}</span>
+                  <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs font-extrabold uppercase tracking-[0.2em] text-gray-300">Minecraft {pack.version}</span>
                 )}
-                <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 font-mono text-xs font-black tracking-[0.2em] text-gray-300">{pack.code}</span>
+                <span className="rounded-full border border-white/10 bg-white/5 px-4 py-2 font-mono text-xs font-extrabold tracking-[0.2em] text-gray-300">{pack.code}</span>
               </div>
 
               <div className="mt-8 flex flex-wrap gap-4">
                 <a
                   href={deepLink}
                   onClick={() => setLuxHint(true)}
-                  className="rounded-2xl bg-primary px-7 py-4 font-black text-black transition hover:bg-primary-dark"
+                  className="rounded-2xl bg-primary px-7 py-4 font-extrabold text-black transition hover:bg-primary-dark"
                 >
                   Install in Lux
                 </a>
@@ -318,7 +318,7 @@ function CodePreviewPage({ code }) {
                   >
                     <Icon className="h-4 w-4" />
                     {section.label}
-                    <span className={`rounded-md px-1.5 text-xs ${selected ? 'bg-black/15' : 'bg-white/10'}`}>{counts[section.key]}</span>
+                    <span className={`rounded-md px-1.5 text-xs ${selected ? 'bg-well' : 'bg-white/10'}`}>{counts[section.key]}</span>
                   </button>
                 )
               })}
@@ -338,7 +338,7 @@ function CodePreviewPage({ code }) {
 
             <div className="mt-5 space-y-2">
               {sectionItems.length === 0 ? (
-                <p className="rounded-2xl border border-white/5 bg-black/20 p-6 text-center text-sm text-gray-500">
+                <p className="rounded-2xl border border-white/5 bg-well p-6 text-center text-sm text-gray-500">
                   {counts[activeSection] === 0 ? `No ${activeConfig.label.toLowerCase()} in this code.` : 'Nothing matches your search.'}
                 </p>
               ) : sectionItems.map((item, index) => (
@@ -348,7 +348,7 @@ function CodePreviewPage({ code }) {
           </article>
 
           <aside className="h-fit rounded-[2rem] border border-white/5 bg-surface/50 p-6 md:p-8">
-            <h2 className="flex items-center gap-2 text-2xl font-black text-white">
+            <h2 className="flex items-center gap-2 text-2xl font-extrabold text-white">
               <Settings className="h-5 w-5 text-primary" /> Settings
             </h2>
             {pack.hasSettings ? (
@@ -362,7 +362,7 @@ function CodePreviewPage({ code }) {
               </p>
             )}
 
-            <h2 className="mt-8 text-2xl font-black text-white">How it works</h2>
+            <h2 className="mt-8 text-2xl font-extrabold text-white">How it works</h2>
             <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm leading-6 text-gray-400">
               <li>Click <span className="font-bold text-white">Install in Lux</span> — Lux opens with this code filled in.</li>
               <li>Confirm the import. Lux creates a new instance with Minecraft {pack.version || ''} {capitalize(pack.loader)}.</li>
@@ -379,7 +379,7 @@ function ContentRow({ item, modrinthType }) {
   const modrinthUrl = item.slug ? `https://modrinth.com/${modrinthType}/${encodeURIComponent(item.slug)}` : null
 
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-white/5 bg-black/20 p-3 sm:p-4">
+    <div className="flex items-center gap-4 rounded-2xl border border-white/5 bg-well p-3 sm:p-4">
       {item.displayIcon ? (
         <img src={item.displayIcon} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-xl border border-white/10 object-cover" />
       ) : (
@@ -388,7 +388,7 @@ function ContentRow({ item, modrinthType }) {
         </div>
       )}
       <div className="min-w-0 flex-1">
-        <p className="truncate font-black text-white">{item.displayTitle}</p>
+        <p className="truncate font-extrabold text-white">{item.displayTitle}</p>
         <p className="mt-0.5 truncate text-xs text-gray-500">
           {item.ownFile
             ? 'Own file, from the creator\'s Lux cloud'
@@ -413,9 +413,9 @@ function ContentRow({ item, modrinthType }) {
 
 function Info({ label, value }) {
   return (
-    <div className="rounded-2xl border border-white/5 bg-black/20 p-4">
-      <p className="text-xs font-black uppercase tracking-[0.2em] text-gray-500">{label}</p>
-      <p className="mt-2 text-xl font-black text-white">{value}</p>
+    <div className="rounded-2xl border border-white/5 bg-well p-4">
+      <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-gray-500">{label}</p>
+      <p className="mt-2 text-xl font-extrabold text-white">{value}</p>
     </div>
   )
 }

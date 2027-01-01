@@ -130,7 +130,7 @@ export default function LockScreen({ loginUrl, logoutUrl }) {
   }
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#080808] px-5 py-16">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-16">
       <div className="pointer-events-none absolute left-1/2 top-0 h-[420px] w-[720px] -translate-x-1/2 rounded-full bg-primary/[0.07] blur-[120px]" />
       <div className="pointer-events-none absolute inset-0 bg-grid opacity-40" />
 
@@ -149,7 +149,7 @@ export default function LockScreen({ loginUrl, logoutUrl }) {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.07] bg-[#0f0f0f] p-6">{body}</div>
+        <div className="rounded-2xl border border-white/[0.07] bg-surface p-6">{body}</div>
 
         <p className="mt-5 text-center text-[11px] leading-relaxed text-white/20">
           Every action taken in here is written to the audit log.

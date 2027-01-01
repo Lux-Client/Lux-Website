@@ -65,7 +65,7 @@ function SecondFactor({ methods, onCancel }) {
     <div className="flex flex-col gap-4">
       <div className="flex items-center gap-3 rounded-xl border border-white/6 bg-white/[0.02] px-4 py-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
-        <p className="text-xs leading-relaxed text-white/50">Your account is protected with two-factor authentication. Confirm it's you to finish signing in.</p>
+        <p className="text-xs leading-relaxed text-white/70">Your account is protected with two-factor authentication. Confirm it's you to finish signing in.</p>
       </div>
 
       {mode === 'passkey' ? (
@@ -94,15 +94,15 @@ function SecondFactor({ methods, onCancel }) {
 
       <div className="flex flex-col gap-1.5 pt-1 text-center text-xs">
         {mode !== 'totp' && methods.includes('totp') && (
-          <button type="button" onClick={() => { setMode('totp'); setError('') }} className="text-white/45 hover:text-white">Use your authenticator app</button>
+          <button type="button" onClick={() => { setMode('totp'); setError('') }} className="text-white/70 hover:text-white">Use your authenticator app</button>
         )}
         {mode !== 'passkey' && methods.includes('passkey') && passkeysSupported() && (
-          <button type="button" onClick={() => { setMode('passkey'); setError('') }} className="text-white/45 hover:text-white">Use a passkey instead</button>
+          <button type="button" onClick={() => { setMode('passkey'); setError('') }} className="text-white/70 hover:text-white">Use a passkey instead</button>
         )}
         {mode !== 'recovery' && methods.includes('recovery') && (
-          <button type="button" onClick={() => { setMode('recovery'); setError(''); setCode('') }} className="text-white/45 hover:text-white">Use a recovery code</button>
+          <button type="button" onClick={() => { setMode('recovery'); setError(''); setCode('') }} className="text-white/70 hover:text-white">Use a recovery code</button>
         )}
-        <button type="button" onClick={cancel} className="mt-2 text-white/30 hover:text-white/60">Cancel and start over</button>
+        <button type="button" onClick={cancel} className="mt-2 text-white/60 hover:text-white/60">Cancel and start over</button>
       </div>
     </div>
   )
@@ -186,7 +186,7 @@ export default function Login() {
             required
           />
         </Field>
-        <Field label="Password" hint={<Link to="/forgot-password" className="text-white/40 hover:text-primary">Forgot password?</Link>}>
+        <Field label="Password" hint={<Link to="/forgot-password" className="text-white/70 hover:text-primary">Forgot password?</Link>}>
           <PasswordInput value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} required />
         </Field>
 

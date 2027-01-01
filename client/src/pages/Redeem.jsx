@@ -60,8 +60,8 @@ export default function Redeem() {
     <PageShell>
       <main className="mx-auto max-w-lg px-6 pb-24 pt-32">
         <header className="mb-10 text-center">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Lux Client</p>
-          <h1 className="mt-4 text-4xl font-black tracking-tight text-white">Redeem a code</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Lux Client</p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white">Redeem a code</h1>
           <p className="mt-3 text-gray-400">Get Lux Credits, cosmetics and more for your Minecraft account.</p>
         </header>
         <div className="rounded-[2rem] border border-white/5 bg-surface/50 p-8">{children}</div>
@@ -89,7 +89,7 @@ export default function Redeem() {
   if (players && players.length === 0) {
     return shell(
       <div className="text-center">
-        <Ticket className="mx-auto mb-4 h-10 w-10 text-white/20" />
+        <Ticket className="mx-auto mb-4 h-10 w-10 text-white/60" />
         <h2 className="text-lg font-bold text-white">No Minecraft account linked yet</h2>
         <p className="mt-2 text-sm text-gray-400">
           Start Minecraft with Lux Client and click <span className="text-gray-200">Connect your Lux account</span> on the title screen.
@@ -126,7 +126,7 @@ export default function Redeem() {
           placeholder="WINTER2026"
           autoComplete="off"
           autoFocus
-          className="mt-3 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-4 text-center font-mono text-2xl tracking-[0.2em] text-white outline-none transition focus:border-primary"
+          className="mt-3 w-full rounded-xl border border-white/10 bg-well px-4 py-4 text-center font-mono text-2xl tracking-[0.2em] text-white outline-none transition focus:border-primary"
         />
         {players && players.length > 1 && (
           <>
@@ -135,7 +135,7 @@ export default function Redeem() {
               id="redeem-player"
               value={uuid}
               onChange={e => setUuid(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-3 text-white outline-none focus:border-primary"
+              className="mt-2 w-full rounded-xl border border-white/10 bg-well px-4 py-3 text-white outline-none focus:border-primary"
             >
               {players.map(p => <option key={p.uuid} value={p.uuid}>{p.name}</option>)}
             </select>

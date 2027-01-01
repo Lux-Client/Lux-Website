@@ -133,8 +133,8 @@ export default function Privacy() {
     <PageShell>
       <main className="mx-auto max-w-4xl px-6 pb-24 pt-32">
         <header className="mb-12 text-center">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Legal</p>
-          <h1 className="mt-4 text-5xl font-black tracking-tight text-white">Privacy Policy</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Legal</p>
+          <h1 className="mt-4 text-5xl font-extrabold tracking-tight text-white">Privacy Policy</h1>
           <p className="mt-4 text-gray-400">Last updated: November 16, 2026</p>
         </header>
 

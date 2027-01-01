@@ -49,7 +49,7 @@ export function ToastProvider({ children }) {
             <div
               key={toast.id}
               className={cn(
-                'pointer-events-auto flex items-start gap-3 rounded-xl border bg-[#131313]/95 p-3.5 shadow-2xl backdrop-blur',
+                'pointer-events-auto flex items-start gap-3 rounded-xl border bg-surface/95 p-3.5 shadow-2xl backdrop-blur',
                 style.ring,
               )}
             >

@@ -25,7 +25,7 @@ export function EmailClosedNotice({ config }) {
     <div className="flex flex-col items-center gap-3 text-center">
       <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-500/10 text-red-400"><MailX className="h-5 w-5" /></span>
       <p className="text-sm font-bold text-white">Sign-up with email is paused</p>
-      <p className="text-xs leading-relaxed text-white/45">
+      <p className="text-xs leading-relaxed text-white/70">
         Due to a server problem we can't send emails right now, so new email accounts can't be confirmed.
         {config?.emailReason === 'monthly' ? ' This lasts until the monthly email limit resets' : ' Please try again tomorrow'}
         {when ? ` (${when}).` : '.'} You can still sign up with Google.
@@ -75,10 +75,10 @@ export default function Register() {
       <AuthLayout eyebrow="Almost done" title="Check your inbox" footer={footer}>
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><MailCheck className="h-5 w-5" /></span>
-          <p className="text-sm leading-relaxed text-white/60">
+          <p className="text-sm leading-relaxed text-white/80">
             We sent a confirmation link to <span className="font-semibold text-white">{sentTo}</span>. Open it to activate your account. The link is valid for 24 hours.
           </p>
-          <p className="text-xs text-white/30">Nothing there? Check your spam folder.</p>
+          <p className="text-xs text-white/60">Nothing there? Check your spam folder.</p>
           <button type="button" onClick={resend} className="text-xs font-semibold text-primary hover:text-primary-light">Send the link again</button>
           {resent && <Notice tone="info">{resent}</Notice>}
         </div>
@@ -121,7 +121,7 @@ export default function Register() {
                     <span key={i} className={`h-1 flex-1 rounded-full ${i < score ? STRENGTH_COLOR[score] : 'bg-white/8'}`} />
                   ))}
                 </div>
-                <span className="w-16 text-right text-[11px] text-white/40">{STRENGTH[score]}</span>
+                <span className="w-16 text-right text-[11px] text-white/70">{STRENGTH[score]}</span>
               </div>
             )}
           </Field>
@@ -129,8 +129,8 @@ export default function Register() {
             <PasswordInput value={form.confirm} onChange={set('confirm')} autoComplete="new-password" required />
           </Field>
 
-          <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-white/45">
-            <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 accent-[#e27602]" required />
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-white/70">
+            <input type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} className="mt-0.5 accent-primary" required />
             <span>I have read the <Link to="/privacy" className="text-primary hover:text-primary-light">privacy policy</Link>.</span>
           </label>
 

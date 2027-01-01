@@ -68,20 +68,20 @@ export default function CodeUploadsSection() {
     : 0
 
   return (
-    <div className="rounded-2xl border border-white/6 bg-[#0f0f0f]">
+    <div className="rounded-2xl border border-white/6 bg-surface">
       <div className="flex items-center gap-2.5 border-b border-white/5 px-5 py-4">
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/12 text-amber-400">
           <Package className="h-4 w-4" />
         </span>
         <div>
           <h2 className="text-sm font-bold text-white">Modpack codes</h2>
-          <p className="text-xs text-white/30">Codes you created in the Lux Launcher and the files they carry</p>
+          <p className="text-xs text-white/60">Codes you created in the Lux Launcher and the files they carry</p>
         </div>
       </div>
 
       <div className="p-5">
         {loading && (
-          <div className="flex items-center justify-center gap-2 py-6 text-sm text-white/30">
+          <div className="flex items-center justify-center gap-2 py-6 text-sm text-white/60">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading...
           </div>
         )}
@@ -91,8 +91,8 @@ export default function CodeUploadsSection() {
         )}
 
         {!loading && quota && (
-          <div className="mb-5 rounded-xl border border-white/6 bg-black/30 p-4">
-            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-white/30">
+          <div className="mb-5 rounded-xl border border-white/6 bg-well p-4">
+            <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-white/60">
               <span>Cloud storage</span>
               <span>{formatBytes(quota.usedBytes)} / {formatBytes(quota.quotaBytes)}</span>
             </div>
@@ -102,7 +102,7 @@ export default function CodeUploadsSection() {
                 style={{ width: `${percent}%` }}
               />
             </div>
-            <p className="mt-2 text-xs text-white/30">
+            <p className="mt-2 text-xs text-white/60">
               {formatBytes(quota.codeFileBytes)} in modpack codes · {formatBytes(quota.instanceBytes)} in cloud instances
             </p>
           </div>
@@ -111,17 +111,17 @@ export default function CodeUploadsSection() {
         {!loading && codes.length > 0 && (
           <div className="divide-y divide-white/5 overflow-hidden rounded-xl border border-white/6">
             {codes.map((entry) => (
-              <div key={entry.code} className="flex items-start gap-3 bg-black/20 px-4 py-3">
+              <div key={entry.code} className="flex items-start gap-3 bg-well px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-sm font-semibold text-white">
                     <span className="font-mono text-sky-400">{entry.code}</span>
                     <span className="truncate">{entry.name}</span>
                   </p>
-                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/30">
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/60">
                     <span>{[entry.version, entry.loader].filter(Boolean).join(' · ') || '—'}</span>
-                    <span className="text-white/15">·</span>
+                    <span className="text-white/60">·</span>
                     <span>{entry.uses || 0} uses</span>
-                    <span className="text-white/15">·</span>
+                    <span className="text-white/60">·</span>
                     <span>{entry.expires ? `expires ${new Date(entry.expires).toLocaleDateString()}` : 'never expires'}</span>
                   </p>
                   {(entry.scanStatus === 'pending' || entry.scanStatus === 'error') && (
@@ -136,10 +136,10 @@ export default function CodeUploadsSection() {
                         CurseForge don't have {entry.files.length !== 1 ? 'them' : 'it'} · {formatBytes(entry.filesBytes)}
                       </p>
                       {entry.files.map((file) => (
-                        <p key={`${file.kind}:${file.fileName}`} className="flex items-center gap-1 text-[11px] text-white/35">
+                        <p key={`${file.kind}:${file.fileName}`} className="flex items-center gap-1 text-[11px] text-white/60">
                           <FileArchive className="h-3 w-3 shrink-0" />
                           <span className="truncate">{file.fileName}</span>
-                          <span className="shrink-0 text-white/20">{formatBytes(file.size)}</span>
+                          <span className="shrink-0 text-white/60">{formatBytes(file.size)}</span>
                           {file.scan?.status === 'infected' && (
                             <span className="shrink-0 font-semibold text-red-400">blocked by the virus check</span>
                           )}
@@ -152,7 +152,7 @@ export default function CodeUploadsSection() {
                       ))}
                     </div>
                   ) : (
-                    <p className="mt-1 text-[11px] text-white/25">Only Modrinth and CurseForge content, no storage used</p>
+                    <p className="mt-1 text-[11px] text-white/60">Only Modrinth and CurseForge content, no storage used</p>
                   )}
                 </div>
                 {confirmDelete === entry.code ? (
@@ -168,7 +168,7 @@ export default function CodeUploadsSection() {
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(null)}
-                      className="rounded-lg px-2 py-1 text-xs text-white/40 hover:text-white"
+                      className="rounded-lg px-2 py-1 text-xs text-white/70 hover:text-white"
                     >
                       Cancel
                     </button>
@@ -179,7 +179,7 @@ export default function CodeUploadsSection() {
                     disabled={busy !== null}
                     onClick={() => setConfirmDelete(entry.code)}
                     title="Delete the code and its uploaded files"
-                    className="shrink-0 rounded-lg p-2 text-white/25 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-40"
+                    className="shrink-0 rounded-lg p-2 text-white/60 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-40"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

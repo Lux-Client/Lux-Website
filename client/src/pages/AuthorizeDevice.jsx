@@ -85,8 +85,8 @@ export default function AuthorizeDevice() {
     <PageShell showFooter={false}>
       <main className="mx-auto flex min-h-screen max-w-2xl items-center px-6 py-32">
         <div className="w-full rounded-[2rem] border border-white/5 bg-surface/50 p-8 md:p-10">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Lux Cloud</p>
-          <h1 className="mt-4 text-4xl font-black tracking-tight text-white">Authorize this device</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Lux Cloud</p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white">Authorize this device</h1>
 
           {!requestLooksValid ? (
             <p className="mt-6 rounded-2xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-sm text-red-300">
@@ -140,11 +140,11 @@ export default function AuthorizeDevice() {
                   </p>
 
                   {manualCode && (
-                    <div className="mt-4 rounded-2xl border border-white/10 bg-black/30 px-5 py-5 text-center">
+                    <div className="mt-4 rounded-2xl border border-white/10 bg-well px-5 py-5 text-center">
                       <p className="text-sm text-gray-400">
                         Did Lux not react? Enter this code in the launcher instead:
                       </p>
-                      <p className="mt-3 font-mono text-4xl font-black tracking-[0.35em] text-white">
+                      <p className="mt-3 font-mono text-4xl font-extrabold tracking-[0.35em] text-white">
                         {manualCode}
                       </p>
                       <p className="mt-3 text-xs text-gray-500">

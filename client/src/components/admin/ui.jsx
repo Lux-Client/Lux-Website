@@ -11,7 +11,7 @@ import { cn } from '../../lib/utils'
 export function Panel({ title, description, actions, footer, children, className, bodyClass }) {
   const hasHeader = title || description || actions
   return (
-    <section className={cn('overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0f0f0f]', className)}>
+    <section className={cn('overflow-hidden rounded-2xl border border-white/[0.06] bg-surface', className)}>
       {hasHeader && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.05] px-5 py-4">
           <div className="min-w-0">
@@ -45,7 +45,7 @@ export function StatTile({ icon: Icon, label, value, hint, color = '#e27602', li
       type={onClick ? 'button' : undefined}
       onClick={onClick}
       className={cn(
-        'group relative flex w-full flex-col gap-3 overflow-hidden rounded-2xl border border-white/[0.06] bg-[#0f0f0f] p-4 text-left transition-colors',
+        'group relative flex w-full flex-col gap-3 overflow-hidden rounded-2xl border border-white/[0.06] bg-surface p-4 text-left transition-colors',
         onClick && 'hover:border-white/[0.14] hover:bg-white/[0.02]',
       )}
     >
@@ -125,7 +125,7 @@ export function Table({ columns, children }) {
               <th
                 key={i}
                 className={cn(
-                  'sticky top-0 border-b border-white/[0.07] bg-[#0f0f0f] pb-2.5 pt-0 text-[10px] font-bold uppercase tracking-[0.14em] text-white/[0.28]',
+                  'sticky top-0 border-b border-white/[0.07] bg-surface pb-2.5 pt-0 text-[10px] font-bold uppercase tracking-[0.14em] text-white/[0.28]',
                   c.align === 'right' ? 'text-right' : 'text-left',
                   c.className,
                 )}
@@ -250,7 +250,7 @@ export function SearchField({ value, onChange, placeholder = 'Search…' }) {
 
 export function SegmentedControl({ items, value, onChange }) {
   return (
-    <div className="flex w-full gap-1 overflow-x-auto rounded-xl border border-white/[0.06] bg-[#0c0c0c] p-1">
+    <div className="flex w-full gap-1 overflow-x-auto rounded-xl border border-white/[0.06] bg-surface p-1">
       {items.map(item => {
         const active = item.id === value
         return (
@@ -321,7 +321,7 @@ export function Modal({ open, onClose, title, description, children, footer, wid
   return (
     <div className="fixed inset-0 z-[200] flex items-start justify-center overflow-y-auto p-4 sm:items-center">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
-      <div className={cn('relative w-full rounded-2xl border border-white/[0.1] bg-[#111111] shadow-2xl', width)}>
+      <div className={cn('relative w-full rounded-2xl border border-white/[0.1] bg-surface shadow-2xl', width)}>
         <header className="flex items-start justify-between gap-4 border-b border-white/[0.06] px-5 py-4">
           <div className="min-w-0">
             <h3 className="text-base font-bold text-white">{title}</h3>

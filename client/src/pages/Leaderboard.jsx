@@ -30,8 +30,8 @@ export default function Leaderboard() {
     <PageShell>
       <main className="mx-auto max-w-2xl px-6 pb-24 pt-32">
         <header className="mb-10 text-center">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Lux Client</p>
-          <h1 className="mt-4 text-4xl font-black tracking-tight text-white">Streak leaderboard</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Lux Client</p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white">Streak leaderboard</h1>
           <p className="mt-3 text-gray-400">Pick up your daily reward in the game every day (bottom right in the menu). The longest streaks right now:</p>
         </header>
         <div className="rounded-[2rem] border border-white/5 bg-surface/50 p-6">
@@ -39,10 +39,10 @@ export default function Leaderboard() {
           {list && list.length === 0 && <p className="text-center text-gray-500">No streaks yet - be the first!</p>}
           <ol className="space-y-2">
             {(list || []).map(p => (
-              <li key={p.uuid} className="flex items-center gap-4 rounded-2xl border border-white/5 bg-black/30 px-4 py-3">
-                <span className={`w-8 text-center text-lg font-black ${medal[p.rank - 1] || 'text-gray-500'}`}>{p.rank <= 3 ? <Trophy className="mx-auto h-5 w-5" /> : p.rank}</span>
+              <li key={p.uuid} className="flex items-center gap-4 rounded-2xl border border-white/5 bg-well px-4 py-3">
+                <span className={`w-8 text-center text-lg font-extrabold ${medal[p.rank - 1] || 'text-gray-500'}`}>{p.rank <= 3 ? <Trophy className="mx-auto h-5 w-5" /> : p.rank}</span>
                 <span className="flex-1 font-semibold text-white">{p.name}</span>
-                <span className="flex items-center gap-1.5 font-black text-orange-400"><Flame className="h-4 w-4" /> {p.streak}</span>
+                <span className="flex items-center gap-1.5 font-extrabold text-orange-400"><Flame className="h-4 w-4" /> {p.streak}</span>
                 <span className="w-24 text-right text-xs text-gray-500">best {p.best}</span>
               </li>
             ))}

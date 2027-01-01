@@ -77,7 +77,7 @@ export default function LinkDevice() {
     return (
       <PageShell>
         <main className="mx-auto max-w-lg px-6 pb-24 pt-32 text-center">
-          <h1 className="text-4xl font-black text-white">Connect the Lux Launcher</h1>
+          <h1 className="text-4xl font-extrabold text-white">Connect the Lux Launcher</h1>
           <p className="mt-4 text-gray-400">Sign in first, then come back to enter the code from your launcher.</p>
           <a
             href={`/login?returnTo=${encodeURIComponent('/link')}`}
@@ -94,8 +94,8 @@ export default function LinkDevice() {
     <PageShell>
       <main className="mx-auto max-w-lg px-6 pb-24 pt-32">
         <header className="mb-10 text-center">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Lux Cloud</p>
-          <h1 className="mt-4 text-4xl font-black tracking-tight text-white">Connect a device</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Lux Cloud</p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white">Connect a device</h1>
           <p className="mt-3 text-gray-400">
             Signed in as <span className="font-semibold text-white">{auth.user.username}</span>
           </p>
@@ -124,7 +124,7 @@ export default function LinkDevice() {
             <div>
               <h2 className="text-lg font-bold text-white">Connect this device?</h2>
 
-              <dl className="mt-5 space-y-2 rounded-xl bg-black/30 p-4 text-sm">
+              <dl className="mt-5 space-y-2 rounded-xl bg-well p-4 text-sm">
                 <div className="flex justify-between gap-4">
                   <dt className="text-gray-500">Device</dt>
                   <dd className="font-medium text-white">{pending.deviceName || 'Unnamed device'}</dd>
@@ -181,7 +181,7 @@ export default function LinkDevice() {
                 placeholder="ABC123"
                 autoComplete="off"
                 autoFocus
-                className="mt-3 w-full rounded-xl border border-white/10 bg-black/40 px-4 py-4 text-center font-mono text-3xl tracking-[0.4em] text-white outline-none transition focus:border-primary"
+                className="mt-3 w-full rounded-xl border border-white/10 bg-well px-4 py-4 text-center font-mono text-3xl tracking-[0.4em] text-white outline-none transition focus:border-primary"
               />
 
               {error && <p className="mt-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}

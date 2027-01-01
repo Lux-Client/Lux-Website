@@ -5,7 +5,7 @@ import { Field, Notice, PasswordInput, inputClass, passkeysSupported, postJSON }
 
 const btn = 'inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-50'
 const btnPrimary = `${btn} bg-primary text-black hover:bg-primary-light`
-const btnGhost = `${btn} border border-white/8 bg-white/4 text-white/70 hover:bg-white/8 hover:text-white`
+const btnGhost = `${btn} border border-white/8 bg-white/4 text-white/80 hover:bg-white/8 hover:text-white`
 const btnDanger = `${btn} border border-red-500/15 bg-red-500/8 text-red-400 hover:bg-red-500/15`
 
 function Section({ icon: Icon, title, description, badge, children }) {
@@ -18,7 +18,7 @@ function Section({ icon: Icon, title, description, badge, children }) {
             <h3 className="text-sm font-bold text-white">{title}</h3>
             {badge}
           </div>
-          {description && <p className="mt-0.5 text-xs leading-relaxed text-white/35">{description}</p>}
+          {description && <p className="mt-0.5 text-xs leading-relaxed text-white/60">{description}</p>}
         </div>
       </div>
       {children}
@@ -28,7 +28,7 @@ function Section({ icon: Icon, title, description, badge, children }) {
 
 function Badge({ on, children }) {
   return (
-    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${on ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/6 text-white/40'}`}>{children}</span>
+    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${on ? 'bg-emerald-500/10 text-emerald-400' : 'bg-white/6 text-white/70'}`}>{children}</span>
   )
 }
 
@@ -46,9 +46,9 @@ function RecoveryCodes({ codes, onDone }) {
   }
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-primary/20 bg-primary/[0.04] p-4">
-      <p className="text-xs font-semibold text-white/70">Save these recovery codes somewhere safe. Each one signs you in once if you lose your phone or passkey. They are only shown now.</p>
+      <p className="text-xs font-semibold text-white/80">Save these recovery codes somewhere safe. Each one signs you in once if you lose your phone or passkey. They are only shown now.</p>
       <div className="grid grid-cols-2 gap-1.5 font-mono text-sm text-white">
-        {codes.map((code) => <span key={code} className="rounded-lg bg-black/30 px-2.5 py-1.5 text-center">{code}</span>)}
+        {codes.map((code) => <span key={code} className="rounded-lg bg-well px-2.5 py-1.5 text-center">{code}</span>)}
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={copy} className={btnGhost}>{copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied ? 'Copied' : 'Copy'}</button>
@@ -87,7 +87,7 @@ function PasswordSection({ security, reload }) {
         : `No password yet. Set one to also sign in with ${security.email || 'your email'} instead of Google.`}
       badge={<Badge on={security.hasPassword}>{security.hasPassword ? 'On' : 'Off'}</Badge>}
     >
-      {security.google && <p className="-mt-2 mb-3 text-xs text-white/35">Google sign-in is linked to this account.</p>}
+      {security.google && <p className="-mt-2 mb-3 text-xs text-white/60">Google sign-in is linked to this account.</p>}
       {msg && <div className="mb-3"><Notice tone={msg.ok ? 'success' : 'error'}>{msg.text}</Notice></div>}
       {!open ? (
         <button type="button" onClick={() => setOpen(true)} className={btnGhost} disabled={!security.email}>
@@ -190,7 +190,7 @@ function TotpSection({ security, reload, onRecoveryCodes }) {
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className={btnGhost} onClick={() => setConfirming('codes')}>New recovery codes</button>
           <button type="button" className={btnDanger} onClick={() => setConfirming('disable')}>Turn off</button>
-          <span className="text-xs text-white/30">{security.recoveryCodesLeft} recovery code{security.recoveryCodesLeft === 1 ? '' : 's'} left</span>
+          <span className="text-xs text-white/60">{security.recoveryCodesLeft} recovery code{security.recoveryCodesLeft === 1 ? '' : 's'} left</span>
         </div>
       )}
       {confirming && (
@@ -211,8 +211,8 @@ function TotpSection({ security, reload, onRecoveryCodes }) {
         <form onSubmit={enable} className="flex flex-col gap-4 sm:flex-row sm:items-start">
           <img src={setup.qr} alt="QR code for your authenticator app" className="h-44 w-44 shrink-0 rounded-xl bg-white p-2" />
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <p className="text-xs leading-relaxed text-white/50">1. Scan the QR code with your authenticator app, or enter this key by hand:</p>
-            <code className="break-all rounded-lg bg-black/30 px-3 py-2 font-mono text-xs text-white/80">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+            <p className="text-xs leading-relaxed text-white/70">1. Scan the QR code with your authenticator app, or enter this key by hand:</p>
+            <code className="break-all rounded-lg bg-well px-3 py-2 font-mono text-xs text-white/80">{setup.secret.replace(/(.{4})/g, '$1 ').trim()}</code>
             <Field label="2. Enter the 6-digit code the app shows">
               <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="123456" className={`${inputClass} font-mono tracking-[0.3em]`} required autoFocus />
             </Field>
@@ -245,7 +245,7 @@ function PasskeyRow({ passkey, reload, onError }) {
   const date = (v) => (v ? new Date(v).toLocaleDateString() : null)
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-xl border border-white/6 bg-white/[0.02] px-4 py-3">
-      <Fingerprint className="h-4 w-4 shrink-0 text-white/40" />
+      <Fingerprint className="h-4 w-4 shrink-0 text-white/70" />
       {editing ? (
         <form onSubmit={save} className="flex min-w-0 flex-1 gap-2">
           <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className={`${inputClass} py-1.5`} autoFocus />
@@ -254,13 +254,13 @@ function PasskeyRow({ passkey, reload, onError }) {
       ) : (
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-white/80">{passkey.name}</p>
-          <p className="text-[11px] text-white/30">Added {date(passkey.createdAt)}{passkey.lastUsedAt ? ` · last used ${date(passkey.lastUsedAt)}` : ''}</p>
+          <p className="text-[11px] text-white/60">Added {date(passkey.createdAt)}{passkey.lastUsedAt ? ` · last used ${date(passkey.lastUsedAt)}` : ''}</p>
         </div>
       )}
       {!editing && (
         <div className="flex gap-1">
-          <button type="button" onClick={() => setEditing(true)} className="rounded-lg p-2 text-white/35 hover:bg-white/6 hover:text-white" aria-label="Rename"><Pencil className="h-3.5 w-3.5" /></button>
-          <button type="button" onClick={remove} className="rounded-lg p-2 text-white/35 hover:bg-red-500/10 hover:text-red-400" aria-label="Remove"><Trash2 className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={() => setEditing(true)} className="rounded-lg p-2 text-white/60 hover:bg-white/6 hover:text-white" aria-label="Rename"><Pencil className="h-3.5 w-3.5" /></button>
+          <button type="button" onClick={remove} className="rounded-lg p-2 text-white/60 hover:bg-red-500/10 hover:text-red-400" aria-label="Remove"><Trash2 className="h-3.5 w-3.5" /></button>
         </div>
       )}
     </li>
@@ -317,7 +317,7 @@ function PasskeySection({ security, reload, onRecoveryCodes }) {
       )}
       {supported
         ? <button type="button" onClick={add} className={btnPrimary} disabled={busy}>Add a passkey</button>
-        : <p className="text-xs text-white/35">This browser does not support passkeys.</p>}
+        : <p className="text-xs text-white/60">This browser does not support passkeys.</p>}
     </Section>
   )
 }
@@ -337,12 +337,12 @@ export default function AccountSecurity() {
   useEffect(() => { reload() }, [reload])
 
   return (
-    <div className="rounded-2xl border border-white/6 bg-[#0f0f0f]" id="security">
+    <div className="rounded-2xl border border-white/6 bg-surface" id="security">
       <div className="flex items-center gap-2 border-b border-white/5 px-6 py-5">
         <ShieldCheck className="h-4 w-4 text-primary" />
         <div>
           <h2 className="text-base font-bold text-white">Sign-in and security</h2>
-          <p className="mt-0.5 text-xs text-white/30">Password, two-factor authentication and passkeys</p>
+          <p className="mt-0.5 text-xs text-white/60">Password, two-factor authentication and passkeys</p>
         </div>
       </div>
       {codes && <div className="px-6 pt-5"><RecoveryCodes codes={codes} onDone={() => setCodes(null)} /></div>}

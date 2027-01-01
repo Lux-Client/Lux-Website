@@ -119,9 +119,9 @@ export default function AdminShell({
   const select = id => { onSelect(id); setDrawerOpen(false) }
 
   return (
-    <div className="min-h-screen bg-[#080808] text-white">
+    <div className="min-h-screen bg-background text-white">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-white/[0.06] bg-[#0a0a0a] lg:flex">
+      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-white/[0.06] bg-background lg:flex">
         <SidebarBody
           groups={groups} active={active} onSelect={select} role={role}
           onLock={onLock} logoutUrl={logoutUrl}
@@ -140,7 +140,7 @@ export default function AdminShell({
             <motion.aside
               initial={{ x: -280 }} animate={{ x: 0 }} exit={{ x: -280 }}
               transition={{ type: 'tween', duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-y-0 left-0 z-[95] flex w-[264px] flex-col border-r border-white/[0.06] bg-[#0a0a0a] lg:hidden"
+              className="fixed inset-y-0 left-0 z-[95] flex w-[264px] flex-col border-r border-white/[0.06] bg-background lg:hidden"
             >
               <button
                 type="button"
@@ -160,7 +160,7 @@ export default function AdminShell({
 
       <div className="lg:pl-[264px]">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#080808]/85 backdrop-blur-xl">
+        <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-background/85 backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-3 px-5 py-3.5 lg:px-8">
             <button
               type="button"
@@ -185,7 +185,7 @@ export default function AdminShell({
               )}
               <span
                 title={`Realtime connection: ${socketStatus}`}
-                className={cn('flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-[#0f0f0f] px-3 py-2 text-[11px] font-bold', socket.className)}
+                className={cn('flex items-center gap-1.5 rounded-xl border border-white/[0.06] bg-surface px-3 py-2 text-[11px] font-bold', socket.className)}
               >
                 <SocketIcon className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{socket.label}</span>

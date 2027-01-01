@@ -56,6 +56,9 @@
 | Which address opens which page | `client/src/App.jsx` |
 | Admin panel | `client/src/components/admin/views/` (one file per tab) |
 | Lux Client page with the jar download | `client/src/pages/LuxClientMod.jsx` |
+| Lux Launcher page | `client/src/pages/LuxLauncher.jsx` |
+| Colours, light and dark theme | `client/src/index.css` (variables at the top) |
+| Screenshots on the site | `resources/screenshots/` (each as `.webp` and a small `-800.webp`) |
 | Shop prices (defaults, admins can change them live) | `server/lux/luxShop.js` |
 | Daily shop, limited items and bundles | `server/lux/luxStore.js` |
 | Daily rewards | `server/lux/luxDaily.js` |

@@ -45,8 +45,8 @@ export default function AnalyticsOptOut() {
     <PageShell>
       <main className="mx-auto max-w-4xl px-6 pb-24 pt-32">
         <header className="mb-12 text-center">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Privacy</p>
-          <h1 className="mt-4 text-5xl font-black tracking-tight text-white">Analytics Opt-Out</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Privacy</p>
+          <h1 className="mt-4 text-5xl font-extrabold tracking-tight text-white">Analytics Opt-Out</h1>
           <p className="mt-4 text-gray-400">Manage your data preferences and understand what is counted.</p>
         </header>
 

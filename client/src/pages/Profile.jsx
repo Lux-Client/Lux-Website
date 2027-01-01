@@ -15,8 +15,8 @@ function Field({ label, hint, children }) {
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-baseline justify-between">
-        <span className="text-xs font-semibold text-white/40">{label}</span>
-        {hint && <span className="text-[10px] text-white/20">{hint}</span>}
+        <span className="text-xs font-semibold text-white/70">{label}</span>
+        {hint && <span className="text-[10px] text-white/60">{hint}</span>}
       </div>
       {children}
     </div>
@@ -112,8 +112,8 @@ export default function Profile() {
           <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <User className="h-6 w-6" />
           </div>
-          <h1 className="text-3xl font-black text-white">Sign in to manage your profile</h1>
-          <p className="mt-3 max-w-md text-base text-white/40">Upload addons, update your identity, and control the visibility of your creator profile.</p>
+          <h1 className="text-3xl font-extrabold text-white">Sign in to manage your profile</h1>
+          <p className="mt-3 max-w-md text-base text-white/70">Upload addons, update your identity, and control the visibility of your creator profile.</p>
           <a href={auth.loginUrl} className="mt-7 flex items-center gap-2 rounded-xl bg-primary px-7 py-3.5 text-sm font-bold text-black shadow-glow-sm transition hover:bg-primary-light">
             Sign in <ChevronRight className="h-4 w-4" />
           </a>
@@ -135,10 +135,10 @@ export default function Profile() {
         >
 
           {/* ── Profile settings ── */}
-          <div className="rounded-2xl border border-white/6 bg-[#0f0f0f]">
+          <div className="rounded-2xl border border-white/6 bg-surface">
             <div className="border-b border-white/5 px-6 py-5">
               <h2 className="text-base font-bold text-white">Profile Settings</h2>
-              <p className="mt-0.5 text-xs text-white/30">Manage your public identity and avatar</p>
+              <p className="mt-0.5 text-xs text-white/60">Manage your public identity and avatar</p>
             </div>
             <div className="p-6">
               {/* Avatar */}
@@ -157,14 +157,14 @@ export default function Profile() {
                       }
                     }}
                   />
-                  <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-[#0f0f0f] text-white/50 transition-colors hover:bg-white/10 hover:text-white">
+                  <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-white/10 bg-surface text-white/70 transition-colors hover:bg-white/10 hover:text-white">
                     <Camera className="h-3.5 w-3.5" />
                     <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={e => handleAvatarChange(e.target.files?.[0] || null)} />
                   </label>
                 </div>
                 <div>
                   <p className="font-bold text-white">{auth.user?.username}</p>
-                  <p className="mt-0.5 text-xs text-white/30">{auth.user?.email}</p>
+                  <p className="mt-0.5 text-xs text-white/60">{auth.user?.email}</p>
                   {(auth.user?.role === 'admin' || auth.user?.admin_locked) && (
                     <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">Admin</span>
                   )}
@@ -190,8 +190,8 @@ export default function Profile() {
                   </div>
                   <input type="checkbox" checked={profileForm.is_private} onChange={e => setProfileForm(v => ({ ...v, is_private: e.target.checked }))} className="hidden" />
                   <div>
-                    <p className="text-sm font-medium text-white/70">Private profile</p>
-                    <p className="text-xs text-white/25">Hide your public creator page</p>
+                    <p className="text-sm font-medium text-white/80">Private profile</p>
+                    <p className="text-xs text-white/60">Hide your public creator page</p>
                   </div>
                 </label>
 
@@ -207,7 +207,7 @@ export default function Profile() {
                     <Save className="h-3.5 w-3.5" /> Save
                   </button>
                   {(auth.user?.role === 'admin' || auth.user?.admin_locked) && (
-                    <Link to="/admin" className="flex items-center gap-2 rounded-xl border border-white/8 bg-white/4 px-5 py-2.5 text-sm font-semibold text-white/60 transition hover:text-white">
+                    <Link to="/admin" className="flex items-center gap-2 rounded-xl border border-white/8 bg-white/4 px-5 py-2.5 text-sm font-semibold text-white/80 transition hover:text-white">
                       Admin panel <ExternalLink className="h-3.5 w-3.5" />
                     </Link>
                   )}
@@ -225,7 +225,7 @@ export default function Profile() {
           {/* ── Developer area pointer ── */}
           <Link
             to="/developer/home"
-            className="group flex flex-col gap-4 rounded-2xl border border-white/6 bg-[#0f0f0f] p-5 transition-all hover:border-primary/25 sm:flex-row sm:items-center sm:justify-between"
+            className="group flex flex-col gap-4 rounded-2xl border border-white/6 bg-surface p-5 transition-all hover:border-primary/25 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-center gap-3.5">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -233,12 +233,12 @@ export default function Profile() {
               </span>
               <div>
                 <h2 className="text-base font-bold text-white">Your projects</h2>
-                <p className="mt-0.5 text-xs leading-relaxed text-white/35">
+                <p className="mt-0.5 text-xs leading-relaxed text-white/60">
                   Uploads, downloads and review status now live in the developer area.
                 </p>
               </div>
             </div>
-            <span className="flex items-center gap-1.5 self-start rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-bold text-white/60 transition-colors group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary sm:self-auto">
+            <span className="flex items-center gap-1.5 self-start rounded-xl border border-white/8 bg-white/4 px-3.5 py-2 text-xs font-bold text-white/80 transition-colors group-hover:border-primary/25 group-hover:bg-primary/10 group-hover:text-primary sm:self-auto">
               Open developer area <ChevronRight className="h-3.5 w-3.5" />
             </span>
           </Link>

@@ -41,10 +41,10 @@ export default function Maintenance() {
       <div className="relative z-10 max-w-3xl">
         <div className="relative mx-auto mb-8 inline-block">
           <div className="absolute inset-0 rounded-full bg-primary/30 blur-2xl" />
-          <img src="/resources/lux_icon.png?v=3" alt="Lux" className="relative mx-auto h-28 w-28 animate-pulse object-contain" />
+          <img src="/resources/lux_mark.png" alt="Lux" className="relative mx-auto h-28 w-28 animate-pulse object-contain" />
         </div>
 
-        <h1 className="text-5xl font-black tracking-tight text-white md:text-7xl">
+        <h1 className="text-5xl font-extrabold tracking-tight text-white md:text-7xl">
           <span className="text-gradient">System</span> Maintenance
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-xl text-gray-400 md:text-2xl">
@@ -55,13 +55,13 @@ export default function Maintenance() {
           <a href="https://discord.com/invite/zkduHszK2e" target="_blank" rel="noopener noreferrer" className="rounded-2xl border border-white/10 bg-white/5 px-8 py-4 font-bold text-white transition hover:bg-white/10">
             Join Discord
           </a>
-          <button onClick={() => navigate('/')} className="rounded-2xl bg-primary px-8 py-4 font-black text-black transition hover:bg-primary-dark">
+          <button onClick={() => navigate('/')} className="rounded-2xl bg-primary px-8 py-4 font-extrabold text-black transition hover:bg-primary-dark">
             Try Access Again
           </button>
         </div>
       </div>
 
-      <a href="/admin" className="fixed bottom-4 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full text-white/20 transition hover:text-white/40" title="Admin sign-in" aria-label="Admin sign-in">
+      <a href="/admin" className="fixed bottom-4 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full text-white/60 transition hover:text-white" title="Admin sign-in" aria-label="Admin sign-in">
         <KeyRound className="h-4 w-4" />
       </a>
     </main>

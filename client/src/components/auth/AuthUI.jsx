@@ -52,15 +52,15 @@ export function AuthLayout({ eyebrow, title, subtitle, children, footer }) {
           className="relative w-full max-w-[420px]"
         >
           <div className="mb-7 text-center">
-            <img src="/resources/lux_icon.png?v=3" alt="" className="mx-auto mb-5 h-11 w-11" />
-            {eyebrow && <p className="text-[11px] font-black uppercase tracking-[0.3em] text-primary/80">{eyebrow}</p>}
-            <h1 className="mt-2 text-3xl font-black tracking-tight text-white">{title}</h1>
-            {subtitle && <p className="mt-2 text-sm leading-relaxed text-white/40">{subtitle}</p>}
+            <img src="/resources/lux_mark.png" alt="" className="mx-auto mb-5 h-11 w-11" />
+            {eyebrow && <p className="text-[11px] font-extrabold uppercase tracking-[0.3em] text-primary/80">{eyebrow}</p>}
+            <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">{title}</h1>
+            {subtitle && <p className="mt-2 text-sm leading-relaxed text-white/70">{subtitle}</p>}
           </div>
-          <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-6 shadow-2xl shadow-black/40 sm:p-7">
+          <div className="rounded-2xl border border-white/6 bg-surface p-6 shadow-2xl shadow-black/40 sm:p-7">
             {children}
           </div>
-          {footer && <div className="mt-6 text-center text-sm text-white/40">{footer}</div>}
+          {footer && <div className="mt-6 text-center text-sm text-white/70">{footer}</div>}
         </motion.div>
       </main>
     </PageShell>
@@ -73,8 +73,8 @@ export function Field({ label, hint, error, children }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="flex items-baseline justify-between gap-3">
-        <span className="text-xs font-semibold text-white/50">{label}</span>
-        {hint && <span className="text-[11px] text-white/30">{hint}</span>}
+        <span className="text-xs font-semibold text-white/70">{label}</span>
+        {hint && <span className="text-[11px] text-white/60">{hint}</span>}
       </span>
       {children}
       {error && <span className="text-xs text-red-400">{error}</span>}
@@ -97,7 +97,7 @@ export function PasswordInput({ value, onChange, autoComplete = 'current-passwor
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-white/30 transition hover:text-white/70"
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-white/60 transition hover:text-white/70"
         aria-label={visible ? 'Hide password' : 'Show password'}
       >
         {visible ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -153,7 +153,7 @@ export function Divider({ label = 'or' }) {
   return (
     <div className="my-5 flex items-center gap-3">
       <span className="h-px flex-1 bg-white/[0.07]" />
-      <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/25">{label}</span>
+      <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/60">{label}</span>
       <span className="h-px flex-1 bg-white/[0.07]" />
     </div>
   )

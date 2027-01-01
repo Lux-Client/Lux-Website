@@ -15,7 +15,7 @@ const RELEASES_PAGE = 'https://github.com/Lux-Client/Lux-Mod-Releases/releases'
 
 let cached = null // one fetch per page load, shared by the page and the download popup
 
-function loadBuilds() {
+export function loadBuilds() {
   if (!cached) {
     cached = fetch('/api/lux-mod/downloads')
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
@@ -78,7 +78,7 @@ export default function LuxModDownload({ compact = false }) {
 
   if (!data) {
     return (
-      <div className="flex items-center gap-2 rounded-xl border border-white/6 bg-white/[0.02] p-4 text-sm text-white/40">
+      <div className="flex items-center gap-2 rounded-xl border border-white/6 bg-white/[0.02] p-4 text-sm text-white/70">
         <Loader2 className="h-4 w-4 animate-spin" />
         Loading available versions…
       </div>
@@ -87,7 +87,7 @@ export default function LuxModDownload({ compact = false }) {
 
   if (!versions.length) {
     return (
-      <div className="rounded-xl border border-white/6 bg-white/[0.02] p-4 text-sm text-white/50">
+      <div className="rounded-xl border border-white/6 bg-white/[0.02] p-4 text-sm text-white/70">
         No Lux Client builds are published yet. Check the{' '}
         <a href={RELEASES_PAGE} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary hover:underline">releases page</a>{' '}
         later.
@@ -99,7 +99,7 @@ export default function LuxModDownload({ compact = false }) {
     <div className={`flex flex-col ${compact ? 'gap-4' : 'gap-6'}`}>
       {/* Step 1: Minecraft version */}
       <div>
-        <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-white/30">1 · Minecraft version</div>
+        <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-white/60">1 · Minecraft version</div>
         <div className="flex flex-wrap gap-1.5">
           {versions.map(v => (
             <button
@@ -109,7 +109,7 @@ export default function LuxModDownload({ compact = false }) {
               className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all ${
                 v === mc
                   ? 'border-primary/50 bg-primary/12 text-primary'
-                  : 'border-white/8 bg-white/[0.02] text-white/60 hover:border-white/15 hover:text-white'
+                  : 'border-white/8 bg-white/[0.02] text-white/80 hover:border-white/15 hover:text-white'
               }`}
             >
               {v}
@@ -120,7 +120,7 @@ export default function LuxModDownload({ compact = false }) {
 
       {/* Step 2: loader */}
       <div>
-        <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-white/30">2 · Mod loader</div>
+        <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.12em] text-white/60">2 · Mod loader</div>
         <div className="flex flex-wrap gap-1.5">
           {LOADERS.map(l => (
             <button
@@ -131,10 +131,10 @@ export default function LuxModDownload({ compact = false }) {
               title={l.supported ? undefined : 'Not supported yet'}
               className={`rounded-lg border px-3 py-1.5 text-sm font-semibold transition-all ${
                 !l.supported
-                  ? 'cursor-not-allowed border-white/5 text-white/20'
+                  ? 'cursor-not-allowed border-white/5 text-white/60'
                   : l.id === loader
                     ? 'border-primary/50 bg-primary/12 text-primary'
-                    : 'border-white/8 bg-white/[0.02] text-white/60 hover:border-white/15 hover:text-white'
+                    : 'border-white/8 bg-white/[0.02] text-white/80 hover:border-white/15 hover:text-white'
               }`}
             >
               {l.label}
@@ -150,41 +150,41 @@ export default function LuxModDownload({ compact = false }) {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-bold text-white">{build.file}</div>
-              <div className="mt-0.5 text-xs text-white/35">
+              <div className="mt-0.5 text-xs text-white/60">
                 Lux Client {build.modVersion} · Minecraft {build.minecraft} · Fabric
                 {build.size ? ` · ${formatSize(build.size)}` : ''}
               </div>
             </div>
             <a
               href={build.url}
-              className="shine relative flex shrink-0 items-center justify-center gap-2 overflow-hidden rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-black shadow-glow-sm transition-all hover:bg-primary-light hover:shadow-glow active:scale-[0.97]"
+              className="relative flex shrink-0 items-center justify-center gap-2 overflow-hidden rounded-lg bg-primary px-5 py-2.5 text-sm font-bold text-black shadow-glow-sm transition-all hover:bg-primary-light hover:shadow-glow active:scale-[0.97]"
             >
               <Download className="h-4 w-4" />
               Download .jar
             </a>
           </div>
         ) : (
-          <div className="text-sm text-white/40">There is no {loader} build for Minecraft {mc} yet.</div>
+          <div className="text-sm text-white/70">There is no {loader} build for Minecraft {mc} yet.</div>
         )}
       </div>
 
       {/* What else is needed */}
-      <div className="flex flex-col gap-1.5 text-xs leading-relaxed text-white/40">
+      <div className="flex flex-col gap-1.5 text-xs leading-relaxed text-white/70">
         <div className="flex items-start gap-2">
           <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" />
           <span>
             {mc === '1.8.9' ? (
               <>
                 Fabric itself starts at Minecraft 1.14, so 1.8.9 needs the{' '}
-                <a href="https://ornithemc.net/" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric Loader from Ornithe</a>
+                <a href="https://ornithemc.net/" target="_blank" rel="noopener noreferrer" className="text-white/80 hover:text-primary">Fabric Loader from Ornithe</a>
                 {' '}and Java 17 or newer, no Fabric API. The Lux Launcher sets all of this up by itself.
               </>
             ) : (
               <>
                 Needs the{' '}
-                <a href="https://fabricmc.net/use/installer/" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric Loader</a>{' '}
+                <a href="https://fabricmc.net/use/installer/" target="_blank" rel="noopener noreferrer" className="text-white/80 hover:text-primary">Fabric Loader</a>{' '}
                 and{' '}
-                <a href="https://modrinth.com/mod/fabric-api" target="_blank" rel="noopener noreferrer" className="text-white/70 hover:text-primary">Fabric API</a>
+                <a href="https://modrinth.com/mod/fabric-api" target="_blank" rel="noopener noreferrer" className="text-white/80 hover:text-primary">Fabric API</a>
                 {mc ? ` for Minecraft ${mc}` : ''}{mc ? ` (${javaFor(mc)})` : ''}.
               </>
             )}
@@ -192,13 +192,13 @@ export default function LuxModDownload({ compact = false }) {
         </div>
         <div className="flex items-start gap-2">
           <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary/70" />
-          <span>Put the jar into the <code className="rounded bg-white/6 px-1 text-white/60">mods</code> folder of your instance and start the game. The menu opens with Right Shift.</span>
+          <span>Put the jar into the <code className="rounded bg-white/6 px-1 text-white/80">mods</code> folder of your instance and start the game. The menu opens with Right Shift.</span>
         </div>
         <div className="flex items-start gap-2">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/30" />
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/60" />
           <span>
             Easier: in the Lux Launcher, the Client tab installs and updates the mod for you.{' '}
-            <a href={data.releasesPage || RELEASES_PAGE} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-white/60 hover:text-primary">
+            <a href={data.releasesPage || RELEASES_PAGE} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-white/80 hover:text-primary">
               All releases <ExternalLink className="h-3 w-3" />
             </a>
           </span>

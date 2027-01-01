@@ -64,7 +64,7 @@ function SupportCard() {
 
   return (
     <section className="rounded-[2rem] border border-white/5 bg-surface/50 p-8">
-      <h2 className="flex items-center gap-2 text-xl font-black text-white"><Heart className="h-5 w-5 text-primary" /> Support a creator</h2>
+      <h2 className="flex items-center gap-2 text-xl font-extrabold text-white"><Heart className="h-5 w-5 text-primary" /> Support a creator</h2>
       <p className="mt-2 text-sm text-gray-400">
         Enter the creator code of your favourite streamer. Part of the Lux Coins you spend in the shop goes to them - it costs you nothing extra.
         With your very first code you also get one cosmetic of your choice for free after playing for a while.
@@ -77,7 +77,7 @@ function SupportCard() {
       {error && <p className="mt-4 rounded-lg bg-red-500/10 p-3 text-sm text-red-300">{error}</p>}
       <div className="mt-6 space-y-4">
         {(players || []).map(p => (
-          <div key={p.uuid} className="rounded-2xl border border-white/5 bg-black/30 p-5">
+          <div key={p.uuid} className="rounded-2xl border border-white/5 bg-well p-5">
             <p className="text-sm font-semibold text-white">{p.name}</p>
             {p.active ? (
               <div className="mt-3 flex flex-wrap items-center gap-3">
@@ -98,7 +98,7 @@ function SupportCard() {
                 value={codes[p.uuid] || ''}
                 onChange={e => setCodes(c => ({ ...c, [p.uuid]: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '').slice(0, 16) }))}
                 placeholder={p.active ? 'Change code' : 'Creator code'}
-                className="flex-1 rounded-xl border border-white/10 bg-black/40 px-4 py-2.5 font-mono tracking-widest text-white outline-none focus:border-primary"
+                className="flex-1 rounded-xl border border-white/10 bg-well px-4 py-2.5 font-mono tracking-widest text-white outline-none focus:border-primary"
               />
               <button type="button" disabled={(codes[p.uuid] || '').length < 3} onClick={() => set(p.uuid)} className="rounded-xl bg-primary px-5 font-bold text-black transition hover:opacity-90 disabled:opacity-40">
                 {p.active ? 'Change' : 'Use'}
@@ -154,9 +154,9 @@ function OverlayFrame({ o, reload, scale = 0.3 }) {
 
 function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="rounded-2xl border border-white/5 bg-black/30 p-4">
+    <div className="rounded-2xl border border-white/5 bg-well p-4">
       <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-500"><Icon className="h-3.5 w-3.5" /> {label}</p>
-      <p className="mt-2 text-xl font-black text-white">{value}</p>
+      <p className="mt-2 text-xl font-extrabold text-white">{value}</p>
     </div>
   )
 }
@@ -172,7 +172,7 @@ function Overview({ c }) {
         <Stat icon={Gift} label="Earned in total" value={fmt(c.earnedTotal)} />
       </div>
       {next && (
-        <div className="rounded-2xl border border-white/5 bg-black/30 p-5">
+        <div className="rounded-2xl border border-white/5 bg-well p-5">
           <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Next milestone</p>
           <p className="mt-1 font-semibold text-white">{fmt(c.buyers)} / {fmt(next.buyers)} buyers</p>
           <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, Math.round((c.buyers / next.buyers) * 100))}%` }} /></div>
@@ -180,7 +180,7 @@ function Overview({ c }) {
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         {SECTIONS.filter(x => x.id !== 'overview').map(x => (
-          <Link key={x.id} to={`/creator/${x.id}`} className="group flex items-start gap-4 rounded-2xl border border-white/5 bg-black/30 p-5 transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/[0.04]">
+          <Link key={x.id} to={`/creator/${x.id}`} className="group flex items-start gap-4 rounded-2xl border border-white/5 bg-well p-5 transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/[0.04]">
             <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-primary/15 text-primary"><x.icon className="h-5 w-5" /></span>
             <span className="flex-1">
               <span className="flex items-center gap-1 font-bold text-white">{x.label} <ChevronRight className="h-4 w-4 text-gray-500 transition group-hover:translate-x-0.5 group-hover:text-primary" /></span>
@@ -204,12 +204,12 @@ function Earnings({ c }) {
         <Stat icon={Gift} label="Earned in total" value={fmt(c.earnedTotal)} />
         <Stat icon={Star} label="Purchases with your code" value={fmt(c.purchases)} />
       </div>
-      <div className="rounded-2xl border border-white/5 bg-black/30 p-5">
+      <div className="rounded-2xl border border-white/5 bg-well p-5">
         <div className="flex items-center justify-between text-sm"><span className="font-semibold text-white">Monthly cap</span><span className="text-gray-400">{fmt(c.earnedMonth)} / {fmt(c.monthlyCap)} Lux Coins</span></div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/5"><div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} /></div>
         <p className="mt-3 text-xs text-gray-500">You get {c.commission}% of the Lux Coins your supporters spend (not coins from daily rewards). Coins land on your Minecraft account right away.</p>
       </div>
-      <div className="rounded-2xl border border-white/5 bg-black/30 p-5">
+      <div className="rounded-2xl border border-white/5 bg-well p-5">
         <p className="text-xs font-bold uppercase tracking-wider text-gray-500">Last 30 days</p>
         {days.length === 0 ? <p className="mt-3 text-sm text-gray-500">No sales yet. Show your code in the stream with an overlay.</p> : (
           <div className="mt-3 flex h-40 items-end gap-1">
@@ -228,7 +228,7 @@ function Milestones({ c }) {
       {c.milestones.map(m => {
         const pct = Math.min(100, Math.round((c.buyers / m.buyers) * 100))
         return (
-          <div key={m.id} className={`rounded-2xl border p-4 ${m.reached ? 'border-emerald-500/20 bg-emerald-500/[0.05]' : 'border-white/5 bg-black/30'}`}>
+          <div key={m.id} className={`rounded-2xl border p-4 ${m.reached ? 'border-emerald-500/20 bg-emerald-500/[0.05]' : 'border-white/5 bg-well'}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-semibold text-white">{fmt(m.buyers)} buyers</p>
@@ -272,10 +272,10 @@ function Obs({ c }) {
     } finally { setBusy(false) }
   }
   const sel = c.overlays.find(o => o.n === pick) || c.overlays[0]
-  const field = 'mt-1 block w-full rounded-lg border border-white/10 bg-black/40 px-3 py-2 text-white'
+  const field = 'mt-1 block w-full rounded-lg border border-white/10 bg-well px-3 py-2 text-white'
   return (
     <div className="space-y-6">
-      <div className="overflow-hidden rounded-2xl border border-white/5 bg-black/40">
+      <div className="overflow-hidden rounded-2xl border border-white/5 bg-well">
         <OverlayFrame o={sel} reload={saved} />
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
@@ -290,12 +290,12 @@ function Obs({ c }) {
         {c.overlays.map(o => (
           <button key={o.n} type="button" onClick={() => setPick(o.n)} className={`overflow-hidden rounded-xl border text-left transition ${o.n === pick ? 'border-primary' : 'border-white/5 hover:border-white/20'}`}>
             <OverlayFrame o={o} reload={saved} />
-            <p className="truncate bg-black/40 px-3 py-2 text-xs font-semibold text-white">{o.n}. {o.name}</p>
+            <p className="truncate bg-well px-3 py-2 text-xs font-semibold text-white">{o.n}. {o.name}</p>
           </button>
         ))}
       </div>
 
-      <div className="rounded-2xl border border-white/5 bg-black/30 p-5">
+      <div className="rounded-2xl border border-white/5 bg-well p-5">
         <p className="font-bold text-white">Style (for all 8 overlays)</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-5">
           <label className="text-xs text-gray-400">Colour<input type="color" value={overlay.color} onChange={e => setOverlay(o => ({ ...o, color: e.target.value }))} className="mt-1 block h-10 w-full rounded-lg bg-transparent" /></label>
@@ -311,7 +311,7 @@ function Obs({ c }) {
         <button type="button" disabled={busy} onClick={save} className="mt-4 rounded-xl bg-primary px-5 py-2 text-sm font-bold text-black hover:opacity-90 disabled:opacity-40">{busy ? 'Saving...' : 'Save and update previews'}</button>
       </div>
 
-      <div className="rounded-2xl border border-white/5 bg-black/30 p-5 text-sm text-gray-400">
+      <div className="rounded-2xl border border-white/5 bg-well p-5 text-sm text-gray-400">
         <p className="font-bold text-white">How to add it in OBS</p>
         <ol className="mt-2 list-decimal space-y-1 pl-5">
           <li>Copy the link of an overlay.</li>
@@ -332,7 +332,7 @@ function Dashboard({ creators, section }) {
     <div className="grid gap-6 lg:grid-cols-[220px_1fr]">
       <aside className="lg:sticky lg:top-28 lg:self-start">
         {creators.length > 1 && (
-          <select value={idx} onChange={e => setIdx(Number(e.target.value))} className="mb-3 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm text-white">
+          <select value={idx} onChange={e => setIdx(Number(e.target.value))} className="mb-3 w-full rounded-xl border border-white/10 bg-well px-3 py-2 text-sm text-white">
             {creators.map((x, i) => <option key={x.id} value={i}>{x.name}</option>)}
           </select>
         )}
@@ -348,11 +348,11 @@ function Dashboard({ creators, section }) {
       <section className="min-w-0 rounded-[2rem] border border-primary/20 bg-surface/50 p-6 sm:p-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-black uppercase tracking-[0.3em] text-primary">Lux Partner · {c.name}</p>
-            <h2 className="mt-1 text-2xl font-black text-white">{current.label}</h2>
+            <p className="text-xs font-extrabold uppercase tracking-[0.3em] text-primary">Lux Partner · {c.name}</p>
+            <h2 className="mt-1 text-2xl font-extrabold text-white">{current.label}</h2>
           </div>
           <div className="flex items-center gap-3">
-            <span className="rounded-xl bg-primary/15 px-4 py-2 font-mono text-xl font-black tracking-widest text-primary">{c.code}</span>
+            <span className="rounded-xl bg-primary/15 px-4 py-2 font-mono text-xl font-extrabold tracking-widest text-primary">{c.code}</span>
             <CopyButton text={c.code} />
           </div>
         </div>
@@ -377,8 +377,8 @@ export default function Creator() {
     <PageShell>
       <main className={`mx-auto space-y-8 px-6 pb-24 pt-32 ${creators && creators.length ? 'max-w-6xl' : 'max-w-5xl'}`}>
         <header className="text-center">
-          <p className="text-sm font-black uppercase tracking-[0.3em] text-primary">Lux Client</p>
-          <h1 className="mt-4 text-4xl font-black tracking-tight text-white">{creators && creators.length ? 'Creator dashboard' : 'Creator codes'}</h1>
+          <p className="text-sm font-extrabold uppercase tracking-[0.3em] text-primary">Lux Client</p>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-white">{creators && creators.length ? 'Creator dashboard' : 'Creator codes'}</h1>
           <p className="mt-3 text-gray-400">{creators && creators.length ? 'Everything for your stream: earnings, giveaways and OBS overlays.' : 'Support your favourite creator with a creator code.'}</p>
         </header>
         {auth.loading && <p className="text-center text-gray-400">Loading...</p>}

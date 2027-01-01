@@ -30,19 +30,19 @@ export function VerifyEmail() {
   return (
     <AuthLayout eyebrow="Lux account" title="Confirm your email" footer={state.status === 'error' ? backToLogin : null}>
       <div className="flex flex-col items-center gap-3 py-2 text-center">
-        {state.status === 'working' && <><Loader2 className="h-7 w-7 animate-spin text-primary" /><p className="text-sm text-white/50">Confirming…</p></>}
+        {state.status === 'working' && <><Loader2 className="h-7 w-7 animate-spin text-primary" /><p className="text-sm text-white/70">Confirming…</p></>}
         {state.status === 'done' && (
           <>
             <CheckCircle2 className="h-8 w-8 text-emerald-400" />
             <p className="text-sm font-bold text-white">Your email is confirmed.</p>
-            <p className="text-xs text-white/40">Signing you in…</p>
+            <p className="text-xs text-white/70">Signing you in…</p>
           </>
         )}
         {state.status === 'error' && (
           <>
             <XCircle className="h-8 w-8 text-red-400" />
-            <p className="text-sm text-white/60">{state.error}</p>
-            <p className="text-xs text-white/35">Try signing in: you can ask for a new link there.</p>
+            <p className="text-sm text-white/80">{state.error}</p>
+            <p className="text-xs text-white/60">Try signing in: you can ask for a new link there.</p>
           </>
         )}
       </div>
@@ -71,10 +71,10 @@ export function ForgotPassword() {
       <AuthLayout eyebrow="Password reset" title="Check your inbox" footer={backToLogin}>
         <div className="flex flex-col items-center gap-3 text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><MailCheck className="h-5 w-5" /></span>
-          <p className="text-sm leading-relaxed text-white/60">
+          <p className="text-sm leading-relaxed text-white/80">
             If <span className="font-semibold text-white">{address}</span> belongs to a Lux account, a reset link is on its way. It is valid for 1 hour.
           </p>
-          <p className="text-xs text-white/30">Nothing there after a few minutes? Check your spam folder.</p>
+          <p className="text-xs text-white/60">Nothing there after a few minutes? Check your spam folder.</p>
         </div>
       </AuthLayout>
     )
@@ -103,7 +103,7 @@ export function ForgotPassword() {
         </Field>
         {error && <Notice>{error}</Notice>}
         <PrimaryButton type="submit" busy={busy}>Send reset link</PrimaryButton>
-        <p className="text-center text-[11px] leading-relaxed text-white/30">
+        <p className="text-center text-[11px] leading-relaxed text-white/60">
           Signed up with Google? This also lets you add a password to that account.
         </p>
       </form>
@@ -142,7 +142,7 @@ export function ResetPassword() {
       <AuthLayout eyebrow="Password reset" title="Password changed">
         <div className="flex flex-col items-center gap-4 text-center">
           <CheckCircle2 className="h-8 w-8 text-emerald-400" />
-          <p className="text-sm text-white/60">Your new password is set and other devices were signed out. Sign in with it now.</p>
+          <p className="text-sm text-white/80">Your new password is set and other devices were signed out. Sign in with it now.</p>
           <PrimaryButton type="button" onClick={() => navigate('/login')}>Sign in</PrimaryButton>
         </div>
       </AuthLayout>
@@ -154,7 +154,7 @@ export function ResetPassword() {
       <AuthLayout eyebrow="Password reset" title="Link expired" footer={backToLogin}>
         <div className="flex flex-col items-center gap-4 text-center">
           <XCircle className="h-8 w-8 text-red-400" />
-          <p className="text-sm text-white/60">This reset link is invalid, was already used or has expired.</p>
+          <p className="text-sm text-white/80">This reset link is invalid, was already used or has expired.</p>
           <SecondaryButton as={Link} to="/forgot-password">Request a new link</SecondaryButton>
         </div>
       </AuthLayout>

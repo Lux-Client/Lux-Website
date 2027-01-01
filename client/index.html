@@ -4,19 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lux - Play your Minecraft world with friends, no server needed</title>
-  <meta name="description" content="Open your singleplayer world and let friends join with an address. No port forwarding, no mod for your friends. Lux Client is a free Minecraft mod with 90+ modules, included in the Lux Launcher." />
+  <meta name="description" content="Open your singleplayer world and let friends join with an address. No port forwarding, no mod for your friends. Lux Client is a free Minecraft mod with 100 modules, included in the Lux Launcher." />
   <meta name="author" content="Fernsehheft, Mobilestars & ItzzMateo" />
   <meta name="keywords" content="Minecraft, play with friends, host world, no port forwarding, Launcher, Premium, Mod, Skin Viewer, Instance Management, Lux Launcher, Lux Client, Fabric Mod, Windows, Linux, Game, Download" />
   <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#e27602" />
   <meta property="og:title" content="Lux - Play your Minecraft world with friends, no server needed" />
-  <meta property="og:description" content="Open your singleplayer world and let friends join with an address. No port forwarding, no mod for your friends. Lux Client is a free Minecraft mod with 90+ modules, included in the Lux Launcher." />
+  <meta property="og:description" content="Open your singleplayer world and let friends join with an address. No port forwarding, no mod for your friends. Lux Client is a free Minecraft mod with 100 modules, included in the Lux Launcher." />
+  <meta property="og:image" content="https://lux.pluginhub.de/resources/screenshots/og.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://lux.pluginhub.de/" />
   <link rel="icon" type="image/png" href="/resources/lux_icon.png?v=3" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800;900&family=Poppins:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <script>
+    // Theme before the first paint: the saved choice, else the setting of the system. The admin panel is always dark.
+    (function () {
+      var t = null
+      try { t = localStorage.getItem('lux-theme') } catch (e) {}
+      var dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+      if (dark || location.pathname.indexOf('/admin') === 0) document.documentElement.classList.add('dark')
+    })()
+  </script>
 </head>
 <body class="bg-background text-gray-200 antialiased overflow-x-hidden">
   <div id="root"></div>

@@ -108,7 +108,7 @@ export default function CloudSection() {
   if (available === false) return null
 
   return (
-    <div className="rounded-2xl border border-white/6 bg-[#0f0f0f]">
+    <div className="rounded-2xl border border-white/6 bg-surface">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 px-5 py-4">
         <div className="flex items-center gap-2.5">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/12 text-sky-400">
@@ -116,14 +116,14 @@ export default function CloudSection() {
           </span>
           <div>
             <h2 className="text-sm font-bold text-white">Lux Cloud</h2>
-            <p className="text-xs text-white/30">Your instances across your PCs</p>
+            <p className="text-xs text-white/60">Your instances across your PCs</p>
           </div>
         </div>
         {active.length > 0 && (
           <button
             type="button"
             onClick={() => setConfirmPurge(true)}
-            className="rounded-xl border border-white/6 px-3 py-1.5 text-xs font-semibold text-white/40 transition hover:border-red-500/30 hover:text-red-400"
+            className="rounded-xl border border-white/6 px-3 py-1.5 text-xs font-semibold text-white/70 transition hover:border-red-500/30 hover:text-red-400"
           >
             Delete all cloud data
           </button>
@@ -132,7 +132,7 @@ export default function CloudSection() {
 
       <div className="p-5">
         {loading && (
-          <div className="flex items-center justify-center gap-2 py-8 text-sm text-white/30">
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-white/60">
             <Loader2 className="h-4 w-4 animate-spin" /> Loading...
           </div>
         )}
@@ -144,23 +144,23 @@ export default function CloudSection() {
         {!loading && !error && (
           <>
             <div className="mb-5 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-white/6 bg-black/30 p-4">
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/30">
+              <div className="rounded-xl border border-white/6 bg-well p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/60">
                   <HardDrive className="h-3 w-3" /> Storage
                 </p>
-                <p className="mt-1 text-xl font-black text-white">{formatBytes(totals.bytes)}</p>
+                <p className="mt-1 text-xl font-extrabold text-white">{formatBytes(totals.bytes)}</p>
               </div>
-              <div className="rounded-xl border border-white/6 bg-black/30 p-4">
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/30">
+              <div className="rounded-xl border border-white/6 bg-well p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/60">
                   <Cloud className="h-3 w-3" /> Instances
                 </p>
-                <p className="mt-1 text-xl font-black text-white">{active.length}</p>
+                <p className="mt-1 text-xl font-extrabold text-white">{active.length}</p>
               </div>
-              <div className="rounded-xl border border-white/6 bg-black/30 p-4">
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/30">
+              <div className="rounded-xl border border-white/6 bg-well p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/60">
                   <Clock className="h-3 w-3" /> Playtime
                 </p>
-                <p className="mt-1 text-xl font-black text-white">{formatDuration(totals.playtime)}</p>
+                <p className="mt-1 text-xl font-extrabold text-white">{formatDuration(totals.playtime)}</p>
               </div>
             </div>
 
@@ -179,8 +179,8 @@ export default function CloudSection() {
 
             {active.length === 0 && trashed.length === 0 && (
               <div className="py-8 text-center">
-                <p className="text-sm text-white/40">No instance is in the cloud yet.</p>
-                <p className="mt-1 text-xs text-white/25">
+                <p className="text-sm text-white/70">No instance is in the cloud yet.</p>
+                <p className="mt-1 text-xs text-white/60">
                   Sign in inside the Lux Launcher, open an instance and turn on Cloud Sync.
                 </p>
               </div>
@@ -192,18 +192,18 @@ export default function CloudSection() {
                   const days = daysUntil(instance.expiresAt)
                   const atRisk = !instance.everPulledElsewhere && days !== null && days <= 7
                   return (
-                    <div key={instance.instanceUuid} className="flex items-center gap-3 bg-black/20 px-4 py-3">
+                    <div key={instance.instanceUuid} className="flex items-center gap-3 bg-well px-4 py-3">
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-white">{instance.name}</p>
-                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/30">
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/60">
                           <span>{[instance.mcVersion, instance.loader].filter(Boolean).join(' · ') || '—'}</span>
-                          <span className="text-white/15">·</span>
+                          <span className="text-white/60">·</span>
                           <span>v{instance.revision}</span>
-                          <span className="text-white/15">·</span>
+                          <span className="text-white/60">·</span>
                           <span>{formatBytes(instance.logicalBytes)}</span>
                           {instance.playtimeTotalMs > 0 && (
                             <>
-                              <span className="text-white/15">·</span>
+                              <span className="text-white/60">·</span>
                               <span>{formatDuration(instance.playtimeTotalMs)}</span>
                             </>
                           )}
@@ -219,7 +219,7 @@ export default function CloudSection() {
                         disabled={busy !== null}
                         onClick={() => act(instance, 'delete')}
                         title="Move to trash"
-                        className="shrink-0 rounded-lg p-2 text-white/25 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-40"
+                        className="shrink-0 rounded-lg p-2 text-white/60 transition hover:bg-red-500/10 hover:text-red-400 disabled:opacity-40"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -231,15 +231,15 @@ export default function CloudSection() {
 
             {trashed.length > 0 && (
               <div className="mt-5">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/25">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/60">
                   Trash — recoverable for 30 days
                 </p>
                 <div className="divide-y divide-white/5 overflow-hidden rounded-xl border border-white/6">
                   {trashed.map((instance) => (
-                    <div key={instance.instanceUuid} className="flex items-center gap-3 bg-black/20 px-4 py-2.5">
+                    <div key={instance.instanceUuid} className="flex items-center gap-3 bg-well px-4 py-2.5">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-white/50">{instance.name}</p>
-                        <p className="text-xs text-white/25">
+                        <p className="truncate text-sm text-white/70">{instance.name}</p>
+                        <p className="text-xs text-white/60">
                           {formatBytes(instance.logicalBytes)}
                           {instance.purgesAt && ` · gone on ${new Date(instance.purgesAt).toLocaleDateString()}`}
                         </p>
@@ -248,7 +248,7 @@ export default function CloudSection() {
                         type="button"
                         disabled={busy !== null}
                         onClick={() => act(instance, 'restore')}
-                        className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/6 px-2.5 py-1 text-xs text-white/50 transition hover:border-white/20 hover:text-white disabled:opacity-40"
+                        className="flex shrink-0 items-center gap-1.5 rounded-lg border border-white/6 px-2.5 py-1 text-xs text-white/70 transition hover:border-white/20 hover:text-white disabled:opacity-40"
                       >
                         <RotateCcw className="h-3 w-3" /> Restore
                       </button>
@@ -260,17 +260,17 @@ export default function CloudSection() {
 
             {devices.length > 0 && (
               <div className="mt-5">
-                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/25">
+                <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/60">
                   <Monitor className="h-3 w-3" /> Connected PCs
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {devices.map((device) => (
                     <span
                       key={device.deviceUuid}
-                      className="rounded-lg border border-white/6 bg-black/30 px-3 py-1.5 text-xs text-white/50"
+                      className="rounded-lg border border-white/6 bg-well px-3 py-1.5 text-xs text-white/70"
                     >
                       {device.name || 'Unnamed'}
-                      <span className="ml-1.5 text-white/25">
+                      <span className="ml-1.5 text-white/60">
                         {PLATFORM_LABELS[device.platform] || device.platform}
                       </span>
                     </span>
@@ -284,9 +284,9 @@ export default function CloudSection() {
 
       {confirmPurge && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#141414] p-6">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-surface p-6">
             <h3 className="text-lg font-bold text-white">Delete all cloud data?</h3>
-            <p className="mt-2 text-sm text-white/50">
+            <p className="mt-2 text-sm text-white/70">
               All {active.length + trashed.length} cloud instances and their files are removed permanently.
               Your account and your connected PCs stay.
             </p>
@@ -297,7 +297,7 @@ export default function CloudSection() {
               <button
                 type="button"
                 onClick={() => setConfirmPurge(false)}
-                className="rounded-xl px-3 py-2 text-sm text-white/40 hover:text-white"
+                className="rounded-xl px-3 py-2 text-sm text-white/70 hover:text-white"
               >
                 Cancel
               </button>

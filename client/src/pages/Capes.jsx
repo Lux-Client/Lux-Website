@@ -55,7 +55,7 @@ export function CapePreview({ src, className = '' }) {
   return (
     <canvas
       ref={ref}
-      className={`h-36 w-[90px] rounded-[3px] shadow-[0_10px_24px_rgba(0,0,0,0.5)] ${className}`}
+      className={`h-36 w-[90px] rounded-[3px] shadow-shot ${className}`}
       style={{ imageRendering: 'pixelated' }}
     />
   )
@@ -83,7 +83,7 @@ function CapeCard({ item, children }) {
     <motion.div
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      className="flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-[#0f0f0f] transition-colors hover:border-white/10"
+      className="flex flex-col overflow-hidden rounded-2xl border border-white/6 bg-surface transition-colors hover:border-white/10"
     >
       <Link to={`/capes/${item.id}`} className="group block" title="Details and 3D preview">
         <div className="grid h-48 place-items-center bg-[radial-gradient(circle_at_50%_40%,#2b2b35,#121216)]">
@@ -91,7 +91,7 @@ function CapeCard({ item, children }) {
         </div>
         <div className="px-4 pt-4">
           <p className="truncate font-bold text-white group-hover:text-primary">{item.title}</p>
-          <p className="text-xs text-white/35">by {item.author}{item.uses ? ` · worn ${item.uses}×` : ''}</p>
+          <p className="text-xs text-white/60">by {item.author}{item.uses ? ` · worn ${item.uses}×` : ''}</p>
         </div>
       </Link>
       <div className="flex flex-1 flex-col gap-1 px-4 pb-4">
@@ -240,18 +240,18 @@ export default function Capes() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mb-8 overflow-hidden rounded-2xl border border-white/6 bg-[#0f0f0f] p-8 md:p-10"
+          className="relative mb-8 overflow-hidden rounded-2xl border border-white/6 bg-surface p-8 md:p-10"
         >
           <div className="relative z-10">
             <div className="section-label mb-4">Lux Client Mod</div>
-            <h1 className="text-4xl font-black tracking-tight text-white md:text-5xl">Capes</h1>
-            <p className="mt-3 max-w-2xl text-base text-white/40">
+            <h1 className="text-4xl font-extrabold tracking-tight text-white md:text-5xl">Capes</h1>
+            <p className="mt-3 max-w-2xl text-base text-white/70">
               Upload your own capes, browse the community&apos;s and put one on with a click. Every Lux player
               sees it in game — on any server. All uploads are checked by the Lux team before they go public.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="relative max-w-md flex-1">
-                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/25" />
+                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-white/60" />
                 <input
                   value={q}
                   onChange={e => { setQ(e.target.value); setPage(0) }}
@@ -264,7 +264,7 @@ export default function Capes() {
                   <button
                     key={id}
                     onClick={() => { setSort(id); setPage(0) }}
-                    className={`rounded-lg px-4 py-2 text-sm font-semibold transition-all ${sort === id ? 'bg-primary text-black shadow-glow-sm' : 'text-white/40 hover:text-white'}`}
+                    className={`rounded-lg px-4 py-2 text-sm font-semibold transition-all ${sort === id ? 'bg-primary text-black shadow-glow-sm' : 'text-white/70 hover:text-white'}`}
                   >
                     {label}
                   </button>
@@ -290,9 +290,9 @@ export default function Capes() {
               </div>
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-white/8 py-24 text-center">
-                <Shirt className="h-8 w-8 text-white/15" />
-                <p className="font-bold text-white/40">No capes found</p>
-                <p className="text-sm text-white/20">{q ? 'Try a different search term.' : 'Be the first to upload one!'}</p>
+                <Shirt className="h-8 w-8 text-white/60" />
+                <p className="font-bold text-white/70">No capes found</p>
+                <p className="text-sm text-white/60">{q ? 'Try a different search term.' : 'Be the first to upload one!'}</p>
               </div>
             ) : (
               <>
@@ -308,7 +308,7 @@ export default function Capes() {
                             Wear this cape
                           </button>
                         ) : (
-                          <a href={auth.loginUrl} className="rounded-lg border border-white/8 px-3.5 py-2 text-xs font-bold text-white/50 hover:text-white">
+                          <a href={auth.loginUrl} className="rounded-lg border border-white/8 px-3.5 py-2 text-xs font-bold text-white/70 hover:text-white">
                             Sign in to wear
                           </a>
                         )}
@@ -317,8 +317,8 @@ export default function Capes() {
                   ))}
                 </div>
                 <div className="mt-6 flex justify-center gap-2">
-                  {page > 0 && <button onClick={() => setPage(p => p - 1)} className="rounded-lg border border-white/8 px-4 py-2 text-sm text-white/60 hover:text-white">Previous</button>}
-                  {more && <button onClick={() => setPage(p => p + 1)} className="rounded-lg border border-white/8 px-4 py-2 text-sm text-white/60 hover:text-white">Next</button>}
+                  {page > 0 && <button onClick={() => setPage(p => p - 1)} className="rounded-lg border border-white/8 px-4 py-2 text-sm text-white/80 hover:text-white">Previous</button>}
+                  {more && <button onClick={() => setPage(p => p + 1)} className="rounded-lg border border-white/8 px-4 py-2 text-sm text-white/80 hover:text-white">Next</button>}
                 </div>
               </>
             )}
@@ -327,9 +327,9 @@ export default function Capes() {
           {/* Sidebar: account + upload + own capes */}
           <aside className="flex flex-col gap-5">
             {!auth.loggedIn ? (
-              <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-5">
+              <div className="rounded-2xl border border-white/6 bg-surface p-5">
                 <p className="font-bold text-white">Sign in</p>
-                <p className="mt-1 text-sm text-white/40">
+                <p className="mt-1 text-sm text-white/70">
                   {linkCode
                     ? 'Sign in to link your Minecraft account to your Lux account.'
                     : 'Sign in with your Lux account to upload and wear capes.'}
@@ -340,27 +340,27 @@ export default function Capes() {
               </div>
             ) : (
               <>
-                <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-5">
+                <div className="rounded-2xl border border-white/6 bg-surface p-5">
                   <p className="flex items-center gap-2 font-bold text-white"><Gamepad2 className="h-4 w-4 text-primary" /> Minecraft accounts</p>
                   {players.length === 0 ? (
-                    <p className="mt-2 text-sm text-white/40">
-                      None linked yet. In the game open the <b className="text-white/60">Lux Account</b> module and click
-                      <b className="text-white/60"> “Link website account”</b> — this page opens and links it.
+                    <p className="mt-2 text-sm text-white/70">
+                      None linked yet. In the game open the <b className="text-white/80">Lux Account</b> module and click
+                      <b className="text-white/80"> “Link website account”</b> — this page opens and links it.
                     </p>
                   ) : (
                     <ul className="mt-3 flex flex-col gap-2">
                       {players.map(p => (
                         <li key={p.uuid} className="flex items-center gap-3 rounded-xl border border-white/5 bg-white/[0.02] p-2.5">
-                          <span className="grid h-8 w-8 place-items-center rounded-md bg-white/5 text-white/40"><Gamepad2 className="h-4 w-4" /></span>
+                          <span className="grid h-8 w-8 place-items-center rounded-md bg-white/5 text-white/70"><Gamepad2 className="h-4 w-4" /></span>
                           <span className="flex-1 truncate text-sm font-semibold text-white">{p.name}</span>
-                          <button onClick={() => unlink(p)} title="Unlink" className="text-white/25 hover:text-red-400"><Link2 className="h-4 w-4" /></button>
+                          <button onClick={() => unlink(p)} title="Unlink" className="text-white/60 hover:text-red-400"><Link2 className="h-4 w-4" /></button>
                         </li>
                       ))}
                     </ul>
                   )}
                 </div>
 
-                <form onSubmit={upload} className="flex flex-col gap-3 rounded-2xl border border-white/6 bg-[#0f0f0f] p-5">
+                <form onSubmit={upload} className="flex flex-col gap-3 rounded-2xl border border-white/6 bg-surface p-5">
                   <p className="flex items-center gap-2 font-bold text-white"><Upload className="h-4 w-4 text-primary" /> Upload a cape</p>
                   <input value={title} onChange={e => setTitle(e.target.value)} maxLength={40} required minLength={2} placeholder="Name of the cape" className={inputClass} />
                   <input
@@ -369,10 +369,10 @@ export default function Capes() {
                     accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
                     required
                     onChange={e => setFile(e.target.files?.[0] || null)}
-                    className="text-sm text-white/50 file:mr-3 file:rounded-lg file:border-0 file:bg-white/8 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+                    className="text-sm text-white/70 file:mr-3 file:rounded-lg file:border-0 file:bg-white/8 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
                   />
-                  {filePreview && <div className="grid place-items-center rounded-xl bg-black/30 py-3"><CapePreview src={filePreview} /></div>}
-                  <p className="text-xs leading-relaxed text-white/30">
+                  {filePreview && <div className="grid place-items-center rounded-xl bg-well py-3"><CapePreview src={filePreview} /></div>}
+                  <p className="text-xs leading-relaxed text-white/60">
                     PNG, JPG or WebP, at most 12 MB (big pictures are scaled down). A Minecraft cape texture (64×32) or any picture — it is cropped to the cape.
                     No sexual, violent, hateful or copyrighted content: the Lux team checks every upload.
                   </p>
@@ -382,7 +382,7 @@ export default function Capes() {
                 </form>
 
                 {mine.length > 0 && (
-                  <div className="rounded-2xl border border-white/6 bg-[#0f0f0f] p-5">
+                  <div className="rounded-2xl border border-white/6 bg-surface p-5">
                     <p className="flex items-center gap-2 font-bold text-white"><Users className="h-4 w-4 text-primary" /> My uploads</p>
                     <ul className="mt-3 flex flex-col gap-2.5">
                       {mine.map(item => (
@@ -393,7 +393,7 @@ export default function Capes() {
                             <StatusBadge status={item.status} />
                             {item.status === 'rejected' && item.reason && <p className="mt-1 text-xs text-red-300/70">{item.reason}</p>}
                           </div>
-                          <button onClick={() => remove(item)} title="Delete" className="text-white/25 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
+                          <button onClick={() => remove(item)} title="Delete" className="text-white/60 hover:text-red-400"><Trash2 className="h-4 w-4" /></button>
                         </li>
                       ))}
                     </ul>

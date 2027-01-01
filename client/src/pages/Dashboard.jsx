@@ -127,7 +127,7 @@ export default function Dashboard() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-white/30">Welcome back</p>
                 <h1 className="text-xl font-black text-white">{auth.user?.username}</h1>
-                {auth.user?.role === 'admin' && (
+                {(auth.user?.role === 'admin' || auth.user?.admin_locked) && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                     Admin
                   </span>
@@ -135,7 +135,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {auth.user?.role === 'admin' && (
+              {(auth.user?.role === 'admin' || auth.user?.admin_locked) && (
                 <Link to="/admin" className="flex items-center gap-1.5 rounded-xl border border-primary/20 bg-primary/8 px-3.5 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/15">
                   <Shield className="h-3.5 w-3.5" /> Admin panel
                 </Link>

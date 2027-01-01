@@ -46,8 +46,8 @@ const EMPTY_STATS = {
 const SERIES_COLORS = ['#e27602', '#14b8a6', '#8b5cf6', '#3b82f6', '#f43f5e', '#84cc16', '#f59e0b', '#06b6d4']
 
 /* id → sidebar group, label, required access level and the page heading shown
-   in the topbar. `tools` means master password or admin session, `admin` means
-   a signed-in admin account. */
+   in the topbar. Both levels need a signed-in admin account with
+   a confirmed second factor. */
 const SECTIONS = [
   { id: 'overview',   group: 'Overview',  label: 'Dashboard',     icon: LayoutDashboard, level: 'any',   title: 'Dashboard',     description: 'Everything that needs you, at a glance.' },
   { id: 'news',       group: 'Content',   label: 'News',          icon: Newspaper,       level: 'tools', title: 'News',          description: 'Posts shown in the launcher and on the website.' },
@@ -76,11 +76,6 @@ function AdminPanelInner() {
   const dialog = useDialog()
 
   const [tab,              setTab]              = useState('overview')
-  const [password,         setPassword]         = useState('')
-  const [passwordVerified, setPasswordVerified] = useState(false)
-  const [unlockError,      setUnlockError]      = useState('')
-  const [unlockBusy,       setUnlockBusy]       = useState(false)
-  const [sessionChecked,   setSessionChecked]   = useState(false)
   const [socketStatus,     setSocketStatus]     = useState('offline')
   const [openReports,      setOpenReports]      = useState(0)
 
@@ -107,8 +102,7 @@ function AdminPanelInner() {
   const [auditLogLoaded,    setAuditLogLoaded]    = useState(false)
 
   const isSessionAdmin = auth.user?.role === 'admin'
-  const canView        = isSessionAdmin || passwordVerified
-  const canTools       = isSessionAdmin || passwordVerified
+  const canTools       = isSessionAdmin
 
   // ─── Requests ──────────────────────────────────────────────────────────────
 
@@ -129,36 +123,6 @@ function AdminPanelInner() {
     }
   }, [toast])
 
-  /* The password is sent once. The server remembers the unlock on the session,
-     so it never has to be held in the browser or replayed on later requests. */
-  const verifyPassword = useCallback(async value => {
-    setUnlockError('')
-    setUnlockBusy(true)
-    try {
-      const res  = await fetch('/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ password: value }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) {
-        setUnlockError(data.error || (res.status === 429
-          ? 'Too many attempts. Try again later.'
-          : 'Invalid password'))
-        return false
-      }
-      setPasswordVerified(true)
-      setPassword('')
-      return true
-    } catch {
-      setUnlockError('Could not reach the server')
-      return false
-    } finally {
-      setUnlockBusy(false)
-    }
-  }, [])
-
   const loadNews = useCallback(async () => {
     const res = await fetch('/api/news')
     setNews(res.ok ? (await res.json().catch(() => [])) : [])
@@ -168,7 +132,7 @@ function AdminPanelInner() {
     const res  = await fetch('/api/codes/list', { credentials: 'same-origin' })
     const data = res.ok ? await res.json().catch(() => ({})) : {}
     setCodes(Array.isArray(data.codes) ? data.codes : [])
-  }, [passwordVerified])
+  }, [])
 
   const loadMaintenanceStatus = useCallback(async () => {
     const res  = await fetch('/api/admin/maintenance/status', { credentials: 'same-origin' })
@@ -211,16 +175,6 @@ function AdminPanelInner() {
   // ─── Effects ───────────────────────────────────────────────────────────────
 
   useEffect(() => {
-    let active = true
-    fetch('/api/admin/session', { credentials: 'same-origin' })
-      .then(res => res.ok ? res.json() : {})
-      .then(data => { if (active && data.unlocked) setPasswordVerified(true) })
-      .catch(() => {})
-      .finally(() => { if (active) setSessionChecked(true) })
-    return () => { active = false }
-  }, [])
-
-  useEffect(() => {
     if (!canTools) return
     // WebSocket first: plain polling needs sticky sessions, and without them a second
     // container makes the admin socket bounce between servers with different numbers.
@@ -232,10 +186,7 @@ function AdminPanelInner() {
     })
     socket.on('disconnect',    () => setSocketStatus('offline'))
     socket.on('connect_error', () => setSocketStatus('error'))
-    socket.on('error', () => {
-      setSocketStatus('error')
-      if (!isSessionAdmin) setPasswordVerified(false)
-    })
+    socket.on('error', () => setSocketStatus('error'))
     const handle = payload => {
       const live       = payload.live || payload || {}
       const persistent = payload.persistent || EMPTY_STATS
@@ -250,7 +201,7 @@ function AdminPanelInner() {
     socket.on('init-stats',  handle)
     socket.on('live-update', handle)
     return () => socket.disconnect()
-  }, [canTools, passwordVerified, isSessionAdmin])
+  }, [canTools])
 
   useEffect(() => {
     if (!canTools) return
@@ -575,17 +526,14 @@ function AdminPanelInner() {
     if (done) loadModerationData()
   }
 
-  const forgetPassword = async () => {
+  const lockPanel = async () => {
     await fetch('/api/admin/lock', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
-    setPasswordVerified(false)
-    setPassword('')
-    setSocketStatus('offline')
-    toast.info('Session locked again')
+    window.location.reload()
   }
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
-  if (auth.loading || !sessionChecked) {
+  if (auth.loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#080808]">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/20 border-t-primary" />
@@ -593,19 +541,7 @@ function AdminPanelInner() {
     )
   }
 
-  if (!canView) {
-    return (
-      <LockScreen
-        password={password}
-        onPasswordChange={setPassword}
-        onSubmit={e => { e.preventDefault(); verifyPassword(password) }}
-        error={unlockError}
-        busy={unlockBusy}
-        loggedIn={auth.loggedIn}
-        loginUrl={auth.loginUrl}
-      />
-    )
-  }
+  if (!isSessionAdmin) return <LockScreen loginUrl={auth.loginUrl} logoutUrl={auth.logoutUrl} />
 
   return (
     <AdminShell
@@ -616,9 +552,8 @@ function AdminPanelInner() {
       description={section.description}
       socketStatus={socketStatus}
       maintenanceMode={maintenanceMode}
-      role={auth.user?.role || (passwordVerified ? 'operator' : 'guest')}
-      passwordVerified={passwordVerified}
-      onForgetPassword={forgetPassword}
+      role={auth.user?.role}
+      onLock={lockPanel}
       logoutUrl={auth.loggedIn ? auth.logoutUrl : null}
       actions={<Button icon={RefreshCw} onClick={refreshCurrent}><span className="hidden sm:inline">Refresh</span></Button>}
     >
@@ -645,7 +580,6 @@ function AdminPanelInner() {
           socketStatus={socketStatus}
           maintenanceMode={maintenanceMode}
           onToggleMaintenance={toggleMaintenance}
-          passwordVerified={passwordVerified}
           role={auth.user?.role}
           onNavigate={setTab}
         />

@@ -16,6 +16,8 @@ const {
 } = require('@simplewebauthn/server');
 const c = require('../auth/crypto');
 const monitoring = require('../services/monitoring');
+const gate = require('../middleware/adminGate');
+const { visitorKey } = require('../middleware/clientIp');
 
 const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 const RESET_TTL_MS = 60 * 60 * 1000;
@@ -24,6 +26,7 @@ const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const MAX_FAILED_LOGINS = 8;
 const LOCK_MS = 15 * 60 * 1000;
 const EMAIL_COOLDOWN_MS = 60 * 1000;
+const MAX_WRONG_CODES = 10;
 
 const USERNAME_RE = /^[A-Za-z0-9_.-]{3,32}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -85,6 +88,7 @@ function limiter(windowMs, limit, message, extra = {}) {
         limit,
         standardHeaders: true,
         legacyHeaders: false,
+        keyGenerator: visitorKey,
         handler: (req, res) => res.status(429).json({ error: message || 'Too many attempts. Please wait a moment and try again.', code: 'rate_limited' }),
         ...extra,
     });
@@ -118,6 +122,12 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
     const mailLimiter = limiter(60 * 60 * 1000, 6 * limitScale, 'Too many emails requested. Please try again later.');
     const tokenLimiter = limiter(15 * 60 * 1000, 30 * limitScale);
     const accountLimiter = limiter(15 * 60 * 1000, 40 * limitScale);
+
+    const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => {
+        console.error(`[Auth] ${req.method} ${req.originalUrl} failed:`, err);
+        monitoring.noteError(res, err);
+        if (!res.headersSent) res.status(500).json({ error: 'Something went wrong. Please try again.' });
+    });
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
@@ -188,7 +198,47 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         return methods;
     }
 
-    function finishLogin(req, res, user, returnTo) {
+    // Wrong codes per account, whichever address or browser they come from: a new sign-in or a
+    // new IP address does not buy more guesses at a 6-digit code.
+    const wrongCodes = new Map();
+
+    async function checkSecondFactor(userId, body) {
+        const t = now();
+        const recent = (wrongCodes.get(userId) || []).filter((at) => t - at < LOCK_MS);
+        if (recent.length >= MAX_WRONG_CODES) return { ok: false, locked: true };
+        // Counted before the check, so many guesses sent at once cannot slip through together.
+        recent.push(t);
+        wrongCodes.set(userId, recent);
+        const user = await userById(userId);
+        let ok = false;
+        if (user && body.recoveryCode) ok = await useRecoveryCode(user, body.recoveryCode);
+        else if (user && body.code) ok = await checkTotp(user, body.code);
+        if (ok) wrongCodes.delete(userId);
+        return { ok, locked: false };
+    }
+
+    let secondFactorListener = () => {};
+
+    /* Changing how an admin account signs in could hand its admin rights to somebody who only has
+       the browser session. So that needs a confirmed second factor, or the master password while
+       there is no second factor yet. Returns an error text or null. */
+    async function adminChangeProblem(req, user) {
+        if (user.role !== 'admin' || !gate.required()) return null;
+        if (gate.isVerified(req.session, user.id)) return null;
+        if ((await secondFactors(user)).length) {
+            return 'This is an admin account. Open the admin panel and confirm your second factor first, then try again.';
+        }
+        if (Number(req.session.adminSetup || 0) > Date.now() - 30 * 60 * 1000) return null;
+        return 'This is an admin account. Open the admin panel and enter the master password first, then try again.';
+    }
+
+    const guardAdminChange = ah(async (req, res, next) => {
+        const problem = await adminChangeProblem(req, await userById(req.user.id));
+        if (problem) return res.status(403).json({ error: problem, code: 'admin_confirm' });
+        next();
+    });
+
+    function finishLogin(req, res, user, returnTo, { secondFactor = false } = {}) {
         const target = isSafeReturnPath(returnTo) ? returnTo : '/dashboard';
         req.logIn(user, (err) => {
             if (err) {
@@ -197,6 +247,10 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
             }
             pool.query('UPDATE users SET last_login = ?, failed_logins = 0, locked_until = NULL WHERE id = ?', [new Date(now()), user.id])
                 .catch(() => {});
+            if (secondFactor) {
+                gate.markVerified(req.session, user.id);
+                secondFactorListener(req, user);
+            }
             req.session.save(() => res.json({ ok: true, returnTo: target }));
         });
     }
@@ -280,11 +334,6 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         res.status(401).json({ error: 'Please sign in first.' });
     }
 
-    const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch((err) => {
-        console.error(`[Auth] ${req.method} ${req.originalUrl} failed:`, err);
-        monitoring.noteError(res, err);
-        if (!res.headersSent) res.status(500).json({ error: 'Something went wrong. Please try again.' });
-    });
 
     // Only JSON bodies: a plain HTML form from another site can't send those, which stops
     // cross-site form posts (login CSRF and the like).
@@ -478,15 +527,14 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
             delete req.session.pending2fa;
             return req.session.save(() => res.status(429).json({ error: 'Too many wrong codes. Please sign in again.', code: 'no_pending_login' }));
         }
-        let ok = false;
-        if (req.body?.recoveryCode) ok = await useRecoveryCode(user, req.body.recoveryCode);
-        else if (req.body?.code) ok = await checkTotp(user, req.body.code);
+        const { ok, locked } = await checkSecondFactor(user.id, req.body || {});
+        if (locked) return req.session.save(() => res.status(429).json({ error: 'Too many wrong codes. Please wait 15 minutes.', code: 'locked' }));
         if (!ok) return req.session.save(() => res.status(401).json({ error: 'That code is not valid.', code: 'invalid_code' }));
         const banned = await banProblem(user);
         if (banned) return res.status(403).json({ error: banned, code: 'banned' });
         const returnTo = pending.returnTo;
         delete req.session.pending2fa;
-        finishLogin(req, res, user, returnTo);
+        finishLogin(req, res, user, returnTo, { secondFactor: true });
     }));
 
     router.post('/api/auth/login/cancel', (req, res) => {
@@ -561,7 +609,10 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         if (banned) return res.status(403).json({ error: banned, code: 'banned' });
         const returnTo = (req.session.pending2fa && req.session.pending2fa.returnTo) || state.returnTo;
         delete req.session.pending2fa;
-        finishLogin(req, res, user, returnTo);
+        // A passkey without PIN, face or fingerprint only proves who holds the device. That is
+        // enough as the second step, but not as the only one.
+        const secondFactor = Boolean(pending) || req.user?.id === user.id || Boolean(verification.authenticationInfo.userVerified);
+        finishLogin(req, res, user, returnTo, { secondFactor });
     }));
 
     // ── password reset ──────────────────────────────────────────────────────
@@ -633,7 +684,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         });
     }));
 
-    router.post('/api/account/password', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.post('/api/account/password', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const user = await userById(req.user.id);
         const newPassword = String(req.body?.newPassword || '');
         if (user.password_hash) {
@@ -660,7 +711,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         res.json({ ok: true });
     }));
 
-    router.post('/api/account/totp/setup', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.post('/api/account/totp/setup', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const user = await userById(req.user.id);
         if (user.totp_enabled) return res.status(400).json({ error: 'Two-factor authentication is already on.' });
         const secret = c.generateTotpSecret();
@@ -670,7 +721,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         req.session.save(() => res.json({ secret, uri, qr }));
     }));
 
-    router.post('/api/account/totp/enable', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.post('/api/account/totp/enable', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const setup = req.session.totpSetup;
         if (!setup || setup.expires < now()) return res.status(400).json({ error: 'The setup expired. Please start again.' });
         const secret = c.decrypt(setup.secret);
@@ -679,13 +730,15 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         await pool.query('UPDATE users SET totp_secret = ?, totp_enabled = TRUE, totp_last_step = ? WHERE id = ?',
             [c.encrypt(secret), step, req.user.id]);
         delete req.session.totpSetup;
+        // The code was just confirmed, and for admins the master password before that.
+        gate.markVerified(req.session, req.user.id);
         const codes = await storeRecoveryCodes(req.user.id);
         const user = await userById(req.user.id);
         email.sendSecurityNotice({ to: user.email, username: user.username, what: 'two-factor authentication was turned on' }).catch(() => {});
         req.session.save(() => res.json({ ok: true, recoveryCodes: codes }));
     }));
 
-    router.post('/api/account/totp/disable', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.post('/api/account/totp/disable', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const user = await userById(req.user.id);
         if (!user.totp_enabled) return res.json({ ok: true });
         const problem = await confirmIdentity(user, req.body || {});
@@ -696,7 +749,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         res.json({ ok: true });
     }));
 
-    router.post('/api/account/recovery-codes', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.post('/api/account/recovery-codes', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const user = await userById(req.user.id);
         if (!user.totp_enabled && !(await passkeysOf(user.id)).length) {
             return res.status(400).json({ error: 'Turn on two-factor authentication or add a passkey first.' });
@@ -706,7 +759,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         res.json({ ok: true, recoveryCodes: await storeRecoveryCodes(user.id) });
     }));
 
-    router.post('/api/account/passkeys/options', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.post('/api/account/passkeys/options', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const cfg = webauthnConfig();
         const user = await userById(req.user.id);
         const existing = await passkeysOf(user.id);
@@ -726,7 +779,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         req.session.save(() => res.json(options));
     }));
 
-    router.post('/api/account/passkeys/verify', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.post('/api/account/passkeys/verify', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const cfg = webauthnConfig();
         const state = req.session.passkeyRegister;
         delete req.session.passkeyRegister;
@@ -762,6 +815,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         }
         const user = await userById(req.user.id);
         email.sendSecurityNotice({ to: user.email, username: user.username, what: `a passkey ("${name}") was added` }).catch(() => {});
+        gate.markVerified(req.session, req.user.id);
         // First second factor without TOTP: hand out recovery codes too.
         let recoveryCodes = null;
         if (!user.totp_enabled && (await recoveryCodesLeft(user.id)) === 0) recoveryCodes = await storeRecoveryCodes(user.id);
@@ -776,7 +830,7 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
         res.json({ ok: true });
     }));
 
-    router.delete('/api/account/passkeys/:id', json, requireUser, accountLimiter, ah(async (req, res) => {
+    router.delete('/api/account/passkeys/:id', json, requireUser, accountLimiter, guardAdminChange, ah(async (req, res) => {
         const user = await userById(req.user.id);
         const keys = await passkeysOf(user.id);
         const target = keys.find((p) => p.id === Number(req.params.id));
@@ -794,6 +848,8 @@ module.exports = function createAccountAuth({ pool, email, now = () => Date.now(
     // Used by the Google callback: does this user still need a second step?
     router.secondFactors = secondFactors;
     router.startSecondFactor = startSecondFactor;
+    router.checkSecondFactor = checkSecondFactor;
+    router.onSecondFactor = (fn) => { secondFactorListener = fn; };
     return router;
 };
 

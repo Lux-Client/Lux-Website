@@ -166,6 +166,10 @@ router.post('/api/auth/device/pair/approve', lookupLimiter, ensureAuthenticated,
     if (!USER_CODE_RE.test(userCode)) {
         return res.status(400).json({ error: 'invalid_code', message: 'That is not a valid code' });
     }
+    if (req.user.admin_locked) {
+        // A connected launcher of an admin account can change live modpack codes.
+        return res.status(403).json({ error: 'admin_confirm', message: 'This is an admin account. Open the admin panel and confirm your second factor first, then try again.' });
+    }
     if (req.user.banned) {
         return res.status(403).json({ error: 'forbidden', message: 'Account is banned' });
     }

@@ -165,7 +165,7 @@ export default function Profile() {
                 <div>
                   <p className="font-bold text-white">{auth.user?.username}</p>
                   <p className="mt-0.5 text-xs text-white/30">{auth.user?.email}</p>
-                  {auth.user?.role === 'admin' && (
+                  {(auth.user?.role === 'admin' || auth.user?.admin_locked) && (
                     <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">Admin</span>
                   )}
                 </div>
@@ -206,7 +206,7 @@ export default function Profile() {
                   <button type="submit" className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-bold text-black shadow-glow-sm transition hover:bg-primary-light">
                     <Save className="h-3.5 w-3.5" /> Save
                   </button>
-                  {auth.user?.role === 'admin' && (
+                  {(auth.user?.role === 'admin' || auth.user?.admin_locked) && (
                     <Link to="/admin" className="flex items-center gap-2 rounded-xl border border-white/8 bg-white/4 px-5 py-2.5 text-sm font-semibold text-white/60 transition hover:text-white">
                       Admin panel <ExternalLink className="h-3.5 w-3.5" />
                     </Link>

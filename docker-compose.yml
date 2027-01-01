@@ -35,6 +35,7 @@ services:
       - EMAIL_MONTH_RESET_DAY=${EMAIL_MONTH_RESET_DAY:-1}
       - EMAIL_NOTIFICATIONS=${EMAIL_NOTIFICATIONS:-false}
       - AUTH_SECRET=${AUTH_SECRET}
+      - ADMIN_2FA=${ADMIN_2FA:-on}
       # Virenpruefung: local = clamd nur bei Bedarf im Container starten (Standard),
       # remote = eigener clamd unter CLAMAV_HOST, off = nur die eingebaute Pruefung.
       - CLAMAV_MODE=${CLAMAV_MODE:-local}

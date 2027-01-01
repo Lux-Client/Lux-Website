@@ -1,12 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { KeyRound } from 'lucide-react'
 
 export default function Maintenance() {
   const navigate = useNavigate()
-  const [panelOpen, setPanelOpen] = useState(false)
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
-  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     const checkStatus = () => {
@@ -32,31 +29,6 @@ export default function Maintenance() {
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [navigate])
-
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setSubmitting(true)
-    setError('')
-
-    try {
-      const response = await fetch('/api/admin/maintenance/auth', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
-      })
-      const data = await response.json()
-
-      if (!response.ok || !data.success) {
-        throw new Error('Invalid password')
-      }
-
-      navigate('/admin')
-    } catch (submitError) {
-      setError(submitError.message)
-    } finally {
-      setSubmitting(false)
-    }
-  }
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-6 text-center text-gray-200">
@@ -89,30 +61,9 @@ export default function Maintenance() {
         </div>
       </div>
 
-      <div className="fixed bottom-4 right-4 z-20">
-        <button onClick={() => setPanelOpen((value) => !value)} className="flex h-10 w-10 items-center justify-center rounded-full text-white/20 transition hover:text-white/40" title="Admin Auth">
-          <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-          </svg>
-        </button>
-
-        {panelOpen && (
-          <form onSubmit={handleSubmit} className="absolute bottom-12 right-0 w-72 rounded-[1.5rem] border border-white/10 bg-surface/95 p-4 text-left shadow-2xl backdrop-blur-xl">
-            <h2 className="mb-3 text-xs font-black uppercase tracking-[0.25em] text-primary">Admin Bypass</h2>
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Master password"
-              className="w-full rounded-xl border border-white/10 bg-background px-4 py-3 text-sm text-white outline-none transition focus:border-primary"
-            />
-            {error && <p className="mt-2 text-xs font-bold text-red-400">{error}</p>}
-            <button type="submit" disabled={submitting} className="mt-3 w-full rounded-xl bg-primary py-3 text-sm font-black text-black transition hover:bg-primary-dark disabled:opacity-60">
-              {submitting ? 'Authorizing...' : 'Authenticate'}
-            </button>
-          </form>
-        )}
-      </div>
+      <a href="/admin" className="fixed bottom-4 right-4 z-20 flex h-10 w-10 items-center justify-center rounded-full text-white/20 transition hover:text-white/40" title="Admin sign-in" aria-label="Admin sign-in">
+        <KeyRound className="h-4 w-4" />
+      </a>
     </main>
   )
 }

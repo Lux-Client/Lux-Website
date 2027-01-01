@@ -127,11 +127,24 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 3001;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
 const createAdminAuth = require('./server/middleware/adminAuth');
+const adminGate = require('./server/middleware/adminGate');
 
 if (!ADMIN_PASSWORD) {
     console.error('[CRITICAL] ADMIN_PASSWORD environment variable is NOT SET. Server will not start for security reasons.');
     process.exit(1);
 }
+
+if (ADMIN_PASSWORD.length < 16) {
+    console.warn('[Security] ADMIN_PASSWORD is shorter than 16 characters. Please use a longer one.');
+}
+if (!adminGate.required()) {
+    console.warn('[Security] ADMIN_2FA=off: admin accounts work without a second factor. Turn this back on soon.');
+}
+
+// A forgotten catch must not take the whole site down.
+process.on('unhandledRejection', (err) => {
+    console.error('[Server] Unhandled rejection:', (err && err.stack) || err);
+});
 
 const adminAuth = createAdminAuth(ADMIN_PASSWORD);
 
@@ -198,12 +211,14 @@ const sessionMiddleware = session({
 app.use(sessionMiddleware);
 app.use(passport.initialize());
 app.use(passport.session());
+app.use(adminGate.createGate());
 
 
 // Share Express session with Socket.IO so socket.request.user is populated
 io.engine.use(sessionMiddleware);
 io.engine.use(passport.initialize());
 io.engine.use(passport.session());
+io.engine.use(adminGate.createGate({ socket: true }));
 
 const activeSessions = new Map();
 // Live counts. A launcher that loses its connection for a moment (network hiccup, proxy
@@ -222,19 +237,19 @@ let isMaintenanceMode = false;
 
 // --- MAINTENANCE MIDDLEWARE ---
 app.use((req, res, next) => {
-    // The unlock endpoints have to stay reachable while maintenance is on,
-    // otherwise there is no way in to switch it back off. All three are rate
-    // limited and reveal nothing beyond success or failure.
+    // Signing in has to stay possible while maintenance is on, otherwise there is no way in to
+    // switch it back off. Admin accounts then see the normal site (rights still need the
+    // second factor).
     const isMaintenancePath = req.path === '/maintenance'
-        || req.path === '/api/admin/maintenance/auth'
-        || req.path === '/api/admin/maintenance/toggle'
-        || req.path === '/api/admin/maintenance/status'
+        || req.path === '/login'
+        || req.path === '/admin'
+        || req.path === '/api/user'
         || req.path === '/api/login'
+        || req.path === '/api/admin/maintenance/status'
         || req.path === '/api/admin/session'
-        || req.path === '/api/admin/lock';
-    const isAdminPagePath = req.path === '/admin';
-    const isAdminApiPath = req.path.startsWith('/api/admin/') || req.path === '/api/user';
-    const isAdminBypassRoute = (isAdminPagePath || isAdminApiPath) && !!req.session?.adminBypass;
+        || req.path.startsWith('/api/auth/')
+        || req.path.startsWith('/auth/');
+    const isAdminBypassRoute = Boolean(req.user && (req.user.role === 'admin' || req.user.admin_locked));
     const isResource = req.path.startsWith('/resources/')
         || req.path.startsWith('/uploads/')
         || req.path.startsWith('/assets/')
@@ -263,29 +278,13 @@ app.use(monitoring.middleware());
 // Email + password sign-up and login, 2FA, passkeys, password reset (see routes/accountAuth.js).
 const accountAuth = require('./server/routes/accountAuth')({ pool, email: emailService });
 app.use(accountAuth);
+app.use(require('./server/routes/adminSession')({ pool, email: emailService, adminAuth, accountAuth }));
 
-app.post('/api/admin/maintenance/auth', adminAuth.adminAuthLimiter, (req, res) => {
-    if (adminAuth.submitsPassword(req)) {
-        adminAuth.unlock(req);
-        return res.json({ success: true });
-    }
-    return res.status(401).json({ error: 'Invalid password' });
-});
-
-app.post('/api/admin/maintenance/toggle', adminAuth.adminAuthLimiter, (req, res) => {
-    const hasAdminBypass = adminAuth.isUnlocked(req);
-    const isSessionAdmin = adminAuth.isSessionAdmin(req);
-    const hasAdminPassword = !hasAdminBypass && !isSessionAdmin && adminAuth.submitsPassword(req);
-
-    if (hasAdminPassword || hasAdminBypass || isSessionAdmin) {
-        if (hasAdminPassword || isSessionAdmin) {
-            adminAuth.unlock(req);
-        }
-        isMaintenanceMode = !isMaintenanceMode;
-        console.log(`[Maintenance] Mode is now ${isMaintenanceMode ? 'ON' : 'OFF'}`);
-        return res.json({ success: true, isMaintenanceMode });
-    }
-    return res.status(401).json({ error: 'Unauthorized' });
+app.post('/api/admin/maintenance/toggle', adminAuth.adminOnly, async (req, res) => {
+    isMaintenanceMode = !isMaintenanceMode;
+    console.log(`[Maintenance] Mode is now ${isMaintenanceMode ? 'ON' : 'OFF'}`);
+    await logAdminAction(req, isMaintenanceMode ? 'maintenance.on' : 'maintenance.off', 'site', 'maintenance');
+    res.json({ success: true, isMaintenanceMode });
 });
 
 app.get('/api/admin/maintenance/status', (req, res) => {
@@ -352,7 +351,40 @@ function isUnsafeStatsKey(key) {
     return key === '__proto__' || key === 'constructor' || key === 'prototype';
 }
 
+// Everything a client sends over the socket is untrusted and may be missing or of any type. An
+// exception in a socket handler ends the whole server process, so every handler gets a plain
+// object with short plain values, and errors are caught.
+const MAX_STATS_KEYS = 2000;
+
+function cleanSocketData(data) {
+    const out = {};
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return out;
+    for (const key of Object.keys(data).slice(0, 30)) {
+        if (isUnsafeStatsKey(key)) continue;
+        const value = data[key];
+        if (typeof value === 'string') out[key] = value.slice(0, 200);
+        else if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) out[key] = value;
+    }
+    return out;
+}
+
+// Counts up; new names are ignored once a table is full, so nobody can fill the memory with them.
+function countStat(table, key) {
+    if (isUnsafeStatsKey(key)) return;
+    const name = String(key);
+    if (Object.prototype.hasOwnProperty.call(table, name)) table[name] = (Number(table[name]) || 0) + 1;
+    else if (Object.keys(table).length < MAX_STATS_KEYS) table[name] = 1;
+}
+
 io.on('connection', (socket) => {
+    const on = (event, handler) => socket.on(event, (data) => {
+        try {
+            handler(cleanSocketData(data));
+        } catch (err) {
+            console.error(`[Socket] ${event} failed:`, err);
+        }
+    });
+
     activeSessions.set(socket.id, {
         version: 'unknown',
         os: 'unknown',
@@ -363,7 +395,7 @@ io.on('connection', (socket) => {
 
     emitLiveStats();
 
-    socket.on('register', (data) => {
+    on('register', (data) => {
         const machineId = String(data?.machineId || '').trim();
 
         if (machineId) {
@@ -398,14 +430,12 @@ io.on('connection', (socket) => {
             saveAnalytics();
         }
 
-        if (data.version && !isUnsafeStatsKey(data.version)) {
-            stats.clientVersions[data.version] = (stats.clientVersions[data.version] || 0) + 1;
-        }
+        if (data.version) countStat(stats.clientVersions, data.version);
 
         emitLiveStats();
     });
 
-    socket.on('update-status', (data) => {
+    on('update-status', (data) => {
         const session = activeSessions.get(socket.id);
         if (session) {
             if (data.isPlaying && !session.isPlaying) {
@@ -413,12 +443,8 @@ io.on('connection', (socket) => {
                 stats.launchesPerDay[today] = (stats.launchesPerDay[today] || 0) + 1;
 
                 const mode = data.mode === 'server' ? 'server' : 'client';
-                if (data.software && !isUnsafeStatsKey(data.software)) {
-                    stats.software[mode][data.software] = (stats.software[mode][data.software] || 0) + 1;
-                }
-                if (data.gameVersion && !isUnsafeStatsKey(data.gameVersion)) {
-                    stats.gameVersions[mode][data.gameVersion] = (stats.gameVersions[mode][data.gameVersion] || 0) + 1;
-                }
+                if (data.software) countStat(stats.software[mode], data.software);
+                if (data.gameVersion) countStat(stats.gameVersions[mode], data.gameVersion);
                 saveAnalytics();
             }
 
@@ -433,15 +459,11 @@ io.on('connection', (socket) => {
         });
     });
 
-    socket.on('track-creation', (data) => {
+    on('track-creation', (data) => {
         const mode = data.mode === 'server' ? 'server' : 'client';
         console.log(`[Analytics] Track Creation (${mode}):`, data.software, data.version);
-        if (data.software && !isUnsafeStatsKey(data.software)) {
-            stats.software[mode][data.software] = (stats.software[mode][data.software] || 0) + 1;
-        }
-        if (data.version && !isUnsafeStatsKey(data.version)) {
-            stats.gameVersions[mode][data.version] = (stats.gameVersions[mode][data.version] || 0) + 1;
-        }
+        if (data.software) countStat(stats.software[mode], data.software);
+        if (data.version) countStat(stats.gameVersions[mode], data.version);
         saveAnalytics();
 
         io.to('admin').emit('live-update', {
@@ -450,10 +472,12 @@ io.on('connection', (socket) => {
         });
     });
 
-    socket.on('track-download', (data) => {
+    on('track-download', (data) => {
         const type = data.type || 'mod';
         const key = data.name || data.id || 'unknown';
         if (isUnsafeStatsKey(type) || isUnsafeStatsKey(key)) return;
+        const known = Object.prototype.hasOwnProperty.call(stats.downloads, type);
+        if (!known && Object.keys(stats.downloads).length >= 20) return;
 
         const session = activeSessions.get(socket.id);
         const username = data.username || (session ? session.username : 'Anonymous');
@@ -461,10 +485,10 @@ io.on('connection', (socket) => {
         // Object.create(null) so this dictionary has no prototype at all — even if a bad
         // key ever slipped past the check above, there'd be no Object.prototype reachable
         // through it to pollute.
-        if (!stats.downloads[type]) stats.downloads[type] = Object.create(null);
+        if (!known) stats.downloads[type] = Object.create(null);
 
         if (key) {
-            stats.downloads[type][key] = (stats.downloads[type][key] || 0) + 1;
+            countStat(stats.downloads[type], key);
 
             saveAnalytics();
 
@@ -476,23 +500,22 @@ io.on('connection', (socket) => {
         }
     });
 
-    // The unlock happens over HTTP and is remembered in the session, so the
-    // password itself never has to be pushed through the socket.
-    socket.on('admin-subscribe', () => {
+    // The role is checked when the socket connects, including the second factor (adminGate.js).
+    on('admin-subscribe', () => {
         const socketUser = socket.request.user;
         const isSocketAdmin = socketUser && socketUser.role === 'admin';
-        if (socket.request.session?.adminBypass || isSocketAdmin) {
+        if (isSocketAdmin) {
             socket.join('admin');
             socket.emit('init-stats', {
                 live: getLiveStats(),
                 persistent: stats
             });
         } else {
-            socket.emit('error', 'Invalid password');
+            socket.emit('error', 'Unauthorized');
         }
     });
 
-    socket.on('disconnect', () => {
+    on('disconnect', () => {
         const session = activeSessions.get(socket.id);
         activeSessions.delete(socket.id);
         const machineId = String(session?.machineId || '').trim();
@@ -682,7 +705,7 @@ app.get('/api/user', (req, res) => {
         res.json({ loggedIn: false });
     } catch (err) {
         console.error('[API Error] /api/user failed:', err);
-        res.status(500).json({ error: 'Auth check failed', details: err.message });
+        res.status(500).json({ error: 'Auth check failed' });
     }
 });
 
@@ -700,9 +723,8 @@ function ensureAdmin(req, res, next) {
     res.status(403).json({ error: 'Forbidden' });
 }
 
-// Every route that calls this is already behind ensureAdmin, so req.user is always a real
-// admin account here (never the standalone master-password bypass, which doesn't touch
-// moderation endpoints) — safe to read req.user directly for who/what/when.
+// Every route that calls this is behind ensureAdmin or adminAuth.adminOnly, so req.user is
+// always a real admin account here.
 async function logAdminAction(req, action, targetType, targetId, details = null) {
     try {
         await pool.query(
@@ -745,7 +767,7 @@ app.get('/api/extensions', async (req, res) => {
         res.json(extensions);
     } catch (err) {
         console.error('[API Error] Fetch Extensions failed:', err);
-        res.status(500).json({ error: 'Database error', details: err.message });
+        res.status(500).json({ error: 'Database error' });
     }
 });
 
@@ -799,7 +821,7 @@ app.post('/api/extensions/upload', ensureAuthenticated, upload.fields([
         if (err.code === 'ER_DUP_ENTRY') {
             return res.status(400).json({ error: 'Identifier already exists' });
         }
-        res.status(500).json({ error: 'Database error', details: err.message });
+        res.status(500).json({ error: 'Database error' });
     }
 });
 
@@ -847,7 +869,7 @@ app.post('/api/extensions/update/:id', ensureAuthenticated, upload.fields([
         res.json({ success: true, message: 'Extension updated successfully' });
     } catch (err) {
         console.error('Update (Draft) Error:', err);
-        res.status(500).json({ error: 'Database error', details: err.message });
+        res.status(500).json({ error: 'Database error' });
     }
 });
 
@@ -873,7 +895,7 @@ app.post('/api/extensions/:id/version', ensureAuthenticated, upload.single('exte
         res.json({ success: true });
     } catch (err) {
         console.error('Version Upload Error:', err);
-        res.status(500).json({ error: 'Database error', details: err.message });
+        res.status(500).json({ error: 'Database error' });
     }
 });
 
@@ -1145,7 +1167,7 @@ app.get('/api/user/extensions', ensureAuthenticated, async (req, res) => {
         res.json(rows);
     } catch (err) {
         console.error('[API Error] /api/user/extensions failed:', err);
-        res.status(500).json({ error: 'Database error', details: err.message });
+        res.status(500).json({ error: 'Database error' });
     }
 });
 
@@ -1290,6 +1312,9 @@ app.post('/api/user/update', ensureAuthenticated, upload.single('avatarFile'), a
 app.delete('/api/user/delete', ensureAuthenticated, async (req, res) => {
     try {
         const userId = req.user.id;
+        if (req.user.admin_locked) {
+            return res.status(403).json({ error: 'This is an admin account. Open the admin panel and confirm your second factor first, then try again.' });
+        }
         console.log(`[Lux] Account deletion requested by user ID: ${userId} (${req.user.username})`);
 
         // Delete uploaded files for this user's extensions
@@ -1301,7 +1326,7 @@ app.delete('/api/user/delete', ensureAuthenticated, async (req, res) => {
 
         const fs = require('fs');
         const path = require('path');
-        const uploadsDir = path.join(__dirname, 'uploads');
+        const uploadsDir = UPLOAD_DIR;
 
         // Clean up version files
         for (const v of versions) {
@@ -1330,8 +1355,7 @@ app.delete('/api/user/delete', ensureAuthenticated, async (req, res) => {
             console.error('[Lux] Cloud purge failed, aborting account deletion:', cloudErr);
             monitoring.noteError(res, cloudErr);
             return res.status(500).json({
-                error: 'Could not delete the cloud data, so the account was kept',
-                details: cloudErr.message
+                error: 'Could not delete the cloud data, so the account was kept'
             });
         }
 
@@ -1349,7 +1373,7 @@ app.delete('/api/user/delete', ensureAuthenticated, async (req, res) => {
     } catch (err) {
         console.error('[API Error] /api/user/delete failed:', err);
         monitoring.noteError(res, err);
-        res.status(500).json({ error: 'Failed to delete account', details: err.message });
+        res.status(500).json({ error: 'Failed to delete account' });
     }
 });
 
@@ -1375,9 +1399,18 @@ app.get('/api/users/p/:username', async (req, res) => {
     }
 });
 
+// Signs an account out everywhere on the website (used when it gets banned).
+async function endSessions(userId) {
+    try {
+        await pool.query("DELETE FROM user_sessions WHERE (sess::jsonb -> 'passport' ->> 'user') = ?", [String(userId)]);
+    } catch (err) {
+        console.error('[Admin] Could not end sessions:', err.message);
+    }
+}
+
 app.get('/api/admin/users', ensureAdmin, async (req, res) => {
     try {
-        const [rows] = await pool.query('SELECT id, username, email, avatar, ip_address, role, last_login, banned, warn_count, created_at FROM users ORDER BY created_at DESC');
+        const [rows] = await pool.query('SELECT id, username, email, avatar, role, last_login, banned, warn_count, created_at FROM users ORDER BY created_at DESC');
         res.json(rows);
     } catch (err) {
         res.status(500).json({ error: 'Database error' });
@@ -1389,6 +1422,20 @@ app.post('/api/admin/users/:id/:action', ensureAdmin, async (req, res) => {
     const { reason, duration } = req.body;
 
     try {
+        if (Number(id) === Number(req.user.id) && ['ban', 'demote'].includes(action)) {
+            return res.status(400).json({ error: `You cannot ${action} yourself.` });
+        }
+        if (action === 'promote') {
+            // The most powerful button in here: it makes somebody else an admin.
+            if (!adminGate.isFresh(req.session, req.user.id)) {
+                return res.status(403).json({ error: 'To give somebody admin rights, lock the panel, confirm your second factor again and retry within 15 minutes.' });
+            }
+            const [target] = await pool.query('SELECT id, totp_enabled FROM users WHERE id = ?', [id]);
+            if (!target.length) return res.status(404).json({ error: 'User not found' });
+            if (adminGate.required() && !(await accountAuth.secondFactors(target[0])).length) {
+                return res.status(400).json({ error: 'This account has no second factor yet. Ask them to turn on 2FA or add a passkey in their profile first.' });
+            }
+        }
         let targetUser = null;
         if (action === 'warn' || action === 'ban') {
             const [targetRows] = await pool.query('SELECT username, email FROM users WHERE id = ?', [id]);
@@ -1407,6 +1454,7 @@ app.post('/api/admin/users/:id/:action', ensureAdmin, async (req, res) => {
             }
             await pool.query('UPDATE users SET banned = TRUE, ban_reason = ?, ban_expires = ? WHERE id = ?', [reason, expires, id]);
             await pool.query('INSERT INTO notifications (user_id, message, type) VALUES (?, ?, ?)', [id, `You have been banned. Reason: ${reason}`, 'error']);
+            await endSessions(id);
             if (targetUser) emailService.notifyUserBanned(targetUser, reason).catch(() => {});
         } else if (action === 'unban') {
             await pool.query('UPDATE users SET banned = FALSE, ban_reason = NULL, ban_expires = NULL WHERE id = ?', [id]);
@@ -1415,9 +1463,6 @@ app.post('/api/admin/users/:id/:action', ensureAdmin, async (req, res) => {
             await pool.query('UPDATE users SET role = ? WHERE id = ?', ['admin', id]);
             await pool.query('INSERT INTO notifications (user_id, message, type) VALUES (?, ?, ?)', [id, 'You have been granted administrator access.', 'success']);
         } else if (action === 'demote') {
-            if (Number(id) === Number(req.user.id)) {
-                return res.status(400).json({ error: 'You cannot remove your own admin role.' });
-            }
             await pool.query('UPDATE users SET role = ? WHERE id = ?', ['user', id]);
             await pool.query('INSERT INTO notifications (user_id, message, type) VALUES (?, ?, ?)', [id, 'Your administrator access has been removed.', 'info']);
         } else {
@@ -1430,7 +1475,8 @@ app.post('/api/admin/users/:id/:action', ensureAdmin, async (req, res) => {
     }
 });
 
-app.post('/api/admin/reset-stats', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword, (req, res) => {
+app.post('/api/admin/reset-stats', adminAuth.adminOnly, async (req, res) => {
+    await logAdminAction(req, 'stats.reset', 'site', 'analytics');
     stats = {
         downloads: { mod: {}, resourcepack: {}, shader: {}, modpack: {} },
         launchesPerDay: {},
@@ -1736,18 +1782,11 @@ app.post('/api/admin/extensions/:id/:action', ensureAdmin, async (req, res) => {
         res.json({ success: true });
     } catch (err) {
         console.error('[Lux] Admin extension status update error:', err);
-        res.status(500).json({ error: 'Database error', details: err.message });
+        res.status(500).json({ error: 'Database error' });
     }
 });
 
-app.post('/api/upload', adminAuth.adminAuthLimiter, upload.single('image'), (req, res) => {
-    // Checked after the upload so a multipart body is parsed, but the file is
-    // removed again right away when the caller turns out not to be an admin.
-    if (!adminAuth.isSessionAdmin(req) && !adminAuth.isUnlocked(req) && !adminAuth.submitsPassword(req)) {
-        upload.removeAll(req);
-        return res.status(401).json({ success: false, error: 'Unauthorized' });
-    }
-
+app.post('/api/upload', adminAuth.adminOnly, upload.single('image'), (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, error: 'No file uploaded' });
 
     const protocol = req.protocol;
@@ -1762,35 +1801,13 @@ app.get('/news.json', (req, res) => {
     res.json(getNews());
 });
 
-// Unlocking stores a flag on the server session. The browser gets no copy of
-// the password to keep, so an XSS anywhere on the site cannot lift it out of
-// localStorage the way it could before.
-app.post('/api/login', adminAuth.adminAuthLimiter, (req, res) => {
-    if (adminAuth.submitsPassword(req)) {
-        adminAuth.unlock(req);
-        return res.json({ success: true });
-    }
-    return res.status(401).json({ success: false, error: 'Invalid password' });
-});
-
-app.get('/api/admin/session', (req, res) => {
-    res.json({
-        unlocked: adminAuth.isUnlocked(req),
-        role: req.user?.role || null,
-    });
-});
-
-app.post('/api/admin/lock', (req, res) => {
-    if (req.session) req.session.adminBypass = false;
-    res.json({ success: true });
-});
-
 app.get('/api/news', (req, res) => {
     res.json(getNews());
 });
 
-app.post('/api/news', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword, (req, res) => {
+app.post('/api/news', adminAuth.adminOnly, async (req, res) => {
     const { news } = req.body;
+    if (!Array.isArray(news)) return res.status(400).json({ success: false, error: 'Invalid news.' });
     console.log(`[News] POST /api/news received. Items: ${news ? news.length : 'null'}`);
 
     try {
@@ -1798,6 +1815,7 @@ app.post('/api/news', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword, (re
         console.log(`[News] Saved ${news.length} items to ${NEWS_FILE}`);
         const verify = getNews();
         console.log(`[News] Verify: file now contains ${verify.length} items`);
+        await logAdminAction(req, 'news.save', 'news', `${verify.length} posts`);
         res.json({ success: true });
     } catch (err) {
         console.error(`[News] Write error:`, err);
@@ -1987,7 +2005,7 @@ if (!fs.existsSync(NEWS_FILE)) {
 const getNews = () => JSON.parse(fs.readFileSync(NEWS_FILE, 'utf8'));
 const saveNews = (data) => fs.writeFileSync(NEWS_FILE, JSON.stringify(data, null, 2));
 
-app.post('/api/analytics', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword, (req, res) => {
+app.post('/api/analytics', adminAuth.adminOnly, (req, res) => {
     res.json({
         live: getLiveStats(),
         persistent: stats

@@ -18,15 +18,12 @@ const content = `The Lux Launcher and the Lux Client mod only use anonymous oper
 ## Active user data
 
 - Anonymous active launcher count
-- Anonymous in-game count, including players who use the Lux Client mod without the launcher (your Minecraft account is only used to avoid counting you twice; the count itself is not stored)
+- Anonymous in-game count, including players who use the Lux Client mod without the launcher (your Minecraft account is only used to avoid counting you twice; see below)
 - Aggregated currently played instances
 
-## Download tracking
+## People per day and versions
 
-- Download counts for mods
-- Download counts for resource packs
-- Download counts for shaders
-- Download counts for modpacks
+To see how many people use Lux, whether they come back and which versions are in use, we keep one record per person: the first and the last time you used Lux, and the launcher, mod and Minecraft version you used last. Your Minecraft name or the random ID of your launcher is stored only as a salted hash, not in plain text. A record is deleted after **180 days** without use. We do not record which mods, resource packs, shaders or modpacks you download.
 
 ## Modpack codes
 
@@ -36,7 +33,7 @@ Website-created codes expire after **5 days**. Launcher account codes expire aft
 
 ## Opting out
 
-In the Lux Launcher, go to **Settings → Privacy** and turn off **"Share anonymous usage data"**. This immediately stops the launcher from sending session data (whether you're playing) and download tracking — no restart required. Functional modpack-code data is retained only when you actively create or use share codes, independent of this setting. The setting also applies to the Lux Client mod: with the same Minecraft account you are no longer counted there either, even if you start the game without the launcher.
+In the Lux Launcher, go to **Settings → Privacy** and turn off **"Share anonymous usage data"**. This immediately stops the launcher from sending session data (whether you're playing) — no restart required. Functional modpack-code data is retained only when you actively create or use share codes, independent of this setting. The setting also applies to the Lux Client mod: with the same Minecraft account you are no longer counted there either, even if you start the game without the launcher.
 
 If you only use the Lux Client mod, open its module menu, right-click **Friend List** and turn off **"Count me in the online statistics"**.`
 

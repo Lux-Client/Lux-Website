@@ -37,11 +37,7 @@ import useAuth from '../hooks/useAuth'
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, PointElement, LineElement, Filler, Tooltip, Legend)
 
-const EMPTY_STATS = {
-  downloads: { mod: {}, resourcepack: {}, shader: {}, modpack: {} },
-  clientVersions: {}, launchesPerDay: {}, uniqueMachineCount: 0, uniqueMachines: {},
-  software: { client: {}, server: {} }, gameVersions: { client: {}, server: {} },
-}
+const EMPTY_STATS = { launchesPerDay: {}, uniqueMachineCount: 0, usage: null }
 
 const SERIES_COLORS = ['#e27602', '#14b8a6', '#8b5cf6', '#3b82f6', '#f43f5e', '#84cc16', '#f59e0b', '#06b6d4']
 
@@ -52,7 +48,7 @@ const SECTIONS = [
   { id: 'overview',   group: 'Overview',  label: 'Dashboard',     icon: LayoutDashboard, level: 'any',   title: 'Dashboard',     description: 'Everything that needs you, at a glance.' },
   { id: 'news',       group: 'Content',   label: 'News',          icon: Newspaper,       level: 'tools', title: 'News',          description: 'Posts shown in the launcher and on the website.' },
   { id: 'codes',      group: 'Content',   label: 'Modpack codes', icon: Code2,           level: 'tools', title: 'Modpack codes', description: 'Active share codes across all users.' },
-  { id: 'analytics',  group: 'Insights',  label: 'Analytics',     icon: BarChart2,       level: 'tools', title: 'Analytics',     description: 'Live usage, versions and download numbers.' },
+  { id: 'analytics',  group: 'Insights',  label: 'Analytics',     icon: BarChart2,       level: 'tools', title: 'Analytics',     description: 'Who uses Lux, how often, and on which versions.' },
   { id: 'moderation', group: 'Community', label: 'Moderation',    icon: ShieldCheck,     level: 'admin', title: 'Moderation',    description: 'Review submissions and community reports.' },
   { id: 'users',      group: 'Community', label: 'Accounts',      icon: UsersIcon,       level: 'admin', title: 'Accounts',      description: 'Registered users, roles and bans.' },
   { id: 'luxplayers', group: 'Community', label: 'Lux Credits',   icon: Coins,           level: 'admin', title: 'Lux Credits',   description: 'Giveaways, balances and unlocks of Lux Client players.' },
@@ -243,30 +239,6 @@ function AdminPanelInner() {
 
   // ─── Derived data ──────────────────────────────────────────────────────────
 
-  const versionsChart = useMemo(() => {
-    const labels = Object.keys(statsData.clientVersions || {})
-    return {
-      labels,
-      datasets: [{
-        data: Object.values(statsData.clientVersions || {}).map(Number),
-        backgroundColor: labels.map((_, i) => SERIES_COLORS[i % SERIES_COLORS.length]),
-        borderColor: '#0f0f0f',
-        borderWidth: 2,
-      }],
-    }
-  }, [statsData.clientVersions])
-
-  const downloadsChart = useMemo(() => {
-    const merged = Object.entries(statsData.downloads || {})
-      .flatMap(([type, items]) => Object.entries(items || {}).map(([name, count]) => ({ label: `${name} · ${type}`, count: Number(count || 0) })))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10)
-    return {
-      labels: merged.map(i => i.label),
-      datasets: [{ label: 'Downloads', data: merged.map(i => i.count), backgroundColor: 'rgba(226,118,2,0.75)', hoverBackgroundColor: '#e27602', borderRadius: 5, borderSkipped: false }],
-    }
-  }, [statsData.downloads])
-
   const activityChart = useMemo(() => ({
     labels: activity.labels,
     datasets: [
@@ -274,10 +246,6 @@ function AdminPanelInner() {
       { label: 'In game', data: activity.playing, borderColor: '#3b82f6', backgroundColor: 'rgba(59,130,246,0.10)', fill: true, tension: 0.35, pointRadius: 0, borderWidth: 2 },
     ],
   }), [activity])
-
-  const totalDownloads = useMemo(() => Object.values(statsData.downloads || {})
-    .flatMap(items => Object.values(items || {}))
-    .reduce((sum, n) => sum + Number(n || 0), 0), [statsData.downloads])
 
   const todaysLaunches = statsData.launchesPerDay?.[new Date().toISOString().split('T')[0]] || 0
   const uniqueMachines = Number(statsData.uniqueMachineCount || 0)
@@ -388,7 +356,7 @@ function AdminPanelInner() {
   const resetStats = async () => {
     const ok = await dialog.confirm({
       title: 'Reset all analytics?',
-      description: 'Download counts, launch history, version distribution and machine identifiers are permanently deleted. This cannot be undone.',
+      description: 'Daily numbers, launch history, versions and machine identifiers are permanently deleted. This cannot be undone.',
       confirmLabel: 'Reset everything',
       tone: 'danger',
     })
@@ -564,7 +532,7 @@ function AdminPanelInner() {
           liveStats={liveStats}
           activity={activity}
           todaysLaunches={todaysLaunches}
-          totalDownloads={totalDownloads}
+          usage={statsData.usage}
           uniqueMachines={uniqueMachines}
           counts={{
             extensions: pendingExtensions.length,
@@ -601,14 +569,10 @@ function AdminPanelInner() {
       {tab === 'analytics' && canTools && (
         <AnalyticsView
           liveStats={liveStats}
+          usage={statsData.usage}
           uniqueMachines={uniqueMachines}
           todaysLaunches={todaysLaunches}
-          totalDownloads={totalDownloads}
           activityChart={activityChart}
-          versionsChart={versionsChart}
-          downloadsChart={downloadsChart}
-          hasVersions={versionsChart.labels.length > 0}
-          hasDownloads={downloadsChart.labels.length > 0}
           onResetStats={resetStats}
         />
       )}

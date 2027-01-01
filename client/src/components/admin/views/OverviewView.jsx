@@ -2,6 +2,7 @@ import {
   AlertTriangle, BarChart2, CheckCircle2, Cloud, Download, FileText, Flag, Lock, MailX,
   RefreshCw, ShieldCheck, Shirt, Tag, TrendingUp, Users as UsersIcon, Wifi, Wrench,
 } from 'lucide-react'
+import { onlineHint } from './AnalyticsView'
 import { Badge, Button, EmptyState, GroupHeading, LiveDot, Panel, Sparkline, StatTile, Switch } from '../ui'
 
 /* The landing view. Three questions, in order: is anything waiting on me, how
@@ -30,8 +31,8 @@ function AttentionRow({ icon: Icon, label, hint, count, color, onOpen }) {
 }
 
 export default function OverviewView({
-  isSessionAdmin, canTools, liveStats, activity, todaysLaunches, totalDownloads,
-  uniqueMachines, counts, socketStatus, maintenanceMode, onToggleMaintenance,
+  isSessionAdmin, canTools, liveStats, activity, todaysLaunches, usage,
+  counts, socketStatus, maintenanceMode, onToggleMaintenance,
   role, onNavigate,
 }) {
   const queue = [
@@ -66,7 +67,7 @@ export default function OverviewView({
               </p>
               <Sparkline data={activity.active} color="#10b981" />
               <p className="text-[11px] leading-snug text-white/[0.42]" title="Someone who uses the launcher and the client is counted once.">
-                {liveStats.launcherUsers ?? liveStats.activeUsers ?? 0} with launcher · {liveStats.clientOnly ?? 0} client only
+                {onlineHint(liveStats)}
               </p>
               {liveStats.server && (
                 <p className="text-[10px] leading-snug text-white/[0.28]" title={`Server ${liveStats.server}, started ${new Date(liveStats.serverStartedAt).toLocaleString()}`}>
@@ -98,11 +99,11 @@ export default function OverviewView({
 
             <StatTile
               icon={BarChart2} label="Launches today" value={todaysLaunches}
-              hint="Client starts since midnight" color="#e27602"
+              hint="Games started from the launcher" color="#e27602"
             />
             <StatTile
-              icon={TrendingUp} label="Total downloads" value={totalDownloads.toLocaleString()}
-              hint={`${uniqueMachines.toLocaleString()} unique machines seen`} color="#f59e0b"
+              icon={TrendingUp} label="Active this week" value={usage?.week ?? 0}
+              hint={`${usage?.month ?? 0} people in the last 30 days`} color="#f59e0b"
               onClick={() => onNavigate('analytics')}
             />
           </div>

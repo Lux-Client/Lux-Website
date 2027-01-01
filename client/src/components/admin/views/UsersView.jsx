@@ -2,13 +2,14 @@ import { useMemo, useState } from 'react'
 import { Ban, RefreshCw, ShieldMinus, ShieldPlus, TriangleAlert, UserCheck, Users as UsersIcon } from 'lucide-react'
 import { Badge, Button, EmptyState, Panel, SearchField, SegmentedControl } from '../ui'
 import { ModerationCard } from '../ModerationCard'
-import { fixPath } from '../../../hooks/useAuth'
 
 const FILTERS = [
   { id: 'all',    label: 'All' },
   { id: 'admin',  label: 'Admins' },
   { id: 'banned', label: 'Banned' },
 ]
+
+const date = v => (v ? new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'unknown')
 
 export default function UsersView({ users, onRefresh, onModerate }) {
   const [query, setQuery] = useState('')
@@ -26,17 +27,17 @@ export default function UsersView({ users, onRefresh, onModerate }) {
       if (filter === 'admin' && user.role !== 'admin') return false
       if (filter === 'banned' && !user.banned) return false
       if (!q) return true
-      return [user.username, user.email, user.role].some(v => String(v || '').toLowerCase().includes(q))
+      return [user.username, user.role, `#${user.id}`].some(v => String(v || '').toLowerCase().includes(q))
     })
   }, [users, query, filter])
 
   return (
     <Panel
       title={`${users.length} account${users.length === 1 ? '' : 's'}`}
-      description="Warnings and bans are written to the audit log."
+      description="Email addresses and pictures are not shown here. Warnings and bans are written to the audit log."
       actions={
         <>
-          <SearchField value={query} onChange={setQuery} placeholder="Username or email…" />
+          <SearchField value={query} onChange={setQuery} placeholder="Username or #ID…" />
           <Button icon={RefreshCw} onClick={onRefresh}>Refresh</Button>
         </>
       }
@@ -60,9 +61,8 @@ export default function UsersView({ users, onRefresh, onModerate }) {
           {filtered.map(user => (
             <ModerationCard
               key={user.id}
-              image={fixPath(user.avatar)}
               title={user.username}
-              subtitle={user.email || 'No email on file'}
+              subtitle={`#${user.id} · joined ${date(user.created_at)}${user.warn_count ? ` · ${user.warn_count} warning${user.warn_count === 1 ? '' : 's'}` : ''}`}
               badge={
                 <>
                   {user.role === 'admin' && <Badge tone="primary">Admin</Badge>}

@@ -227,7 +227,7 @@ const activeSessions = new Map();
 // and `server` names this process: two different names on one dashboard mean two containers
 // are running behind the proxy, each with its own launchers.
 const RECONNECT_GRACE_MS = 45 * 1000;
-const recentlyDisconnected = new Map(); // machineId -> { at, isPlaying, version, uuid }
+const recentlyDisconnected = new Map(); // machineId -> { at, isPlaying, version, uuid, name }
 const reconnectLog = []; // timestamps of connects from machines seen before
 const seenMachinesThisBoot = new Set();
 const SERVER_INSTANCE = `${require('os').hostname()}-${Date.now().toString(36)}`;
@@ -270,7 +270,8 @@ app.use((req, res, next) => {
 
 // Error rate per area for the admin panel (see monitoring.js).
 const modNotify = require('./server/services/modNotify');
-const { mergeOnline } = require('./server/services/onlineStats');
+const { mergeOnline, mergePeople } = require('./server/services/onlineStats');
+const usageStats = require('./server/services/usageStats');
 const monitoring = require('./server/services/monitoring');
 monitoring.start();
 app.use(monitoring.middleware());
@@ -292,14 +293,7 @@ app.get('/api/admin/maintenance/status', (req, res) => {
 });
 
 let stats = {
-    downloads: {
-        mod: {},
-        resourcepack: {},
-        shader: {},
-        modpack: {}
-    },
-    launchesPerDay: {}, // { "2023-10-27": 150 }
-    clientVersions: {}, // { "1.0.0": 10 }
+    launchesPerDay: {}, // { "2023-10-27": 150 }, game starts from the launcher
     uniqueMachineCount: 0,
     uniqueMachines: {},
     software: {
@@ -309,21 +303,18 @@ let stats = {
     gameVersions: {
         client: {}, // { "1.21": 8 }
         server: {}
-    }
+    },
+    usage: usageStats.empty() // people per day and the version each of them is on
 };
 
 if (fs.existsSync(ANALYTICS_FILE)) {
     try {
         const loaded = JSON.parse(fs.readFileSync(ANALYTICS_FILE, 'utf8'));
-        if (loaded.totalDownloads && !loaded.downloads) {
-            stats.downloads.mod = loaded.totalDownloads;
-            stats.launchesPerDay = loaded.launchesPerDay || {};
-            stats.clientVersions = loaded.clientVersions || {};
-        } else {
-            stats = { ...stats, ...loaded };
-            if (!stats.software) stats.software = { client: {}, server: {} };
-            if (!stats.gameVersions) stats.gameVersions = { client: {}, server: {} };
-        }
+        stats = { ...stats, ...loaded };
+        if (!stats.launchesPerDay) stats.launchesPerDay = {};
+        if (!stats.software) stats.software = { client: {}, server: {} };
+        if (!stats.gameVersions) stats.gameVersions = { client: {}, server: {} };
+        stats.usage = usageStats.load(loaded.usage);
         if (!stats.uniqueMachines || typeof stats.uniqueMachines !== 'object') stats.uniqueMachines = {};
         stats.uniqueMachineCount = Number.isFinite(Number(stats.uniqueMachineCount))
             ? Number(stats.uniqueMachineCount)
@@ -342,6 +333,30 @@ const saveAnalytics = () => {
 };
 
 setInterval(saveAnalytics, 30 * 1000);
+
+// What the admin panel gets: numbers only, no machine ids and no single person.
+let usageCache = { at: 0, value: null };
+function publicStats() {
+    if (!usageCache.value || Date.now() - usageCache.at > 5000) usageCache = { at: Date.now(), value: usageStats.summary(stats.usage) };
+    return {
+        launchesPerDay: stats.launchesPerDay,
+        uniqueMachineCount: stats.uniqueMachineCount,
+        usage: usageCache.value
+    };
+}
+
+function recordUsage() {
+    try {
+        const { launchers, clients } = onlineNow();
+        usageStats.record(stats.usage, mergePeople(launchers, clients), {
+            firstSeen: (machineId) => (isUnsafeStatsKey(machineId) ? null : stats.uniqueMachines[machineId]?.firstSeenAt)
+        });
+    } catch (err) {
+        console.error('[Analytics] Could not record usage:', err);
+    }
+}
+setInterval(recordUsage, 20 * 1000).unref();
+setInterval(() => usageStats.prune(stats.usage), 6 * 60 * 60 * 1000).unref();
 
 // Every value below comes straight from unauthenticated Socket.IO clients and is used as an
 // object key to accumulate stats. Without this guard, a client sending e.g. type: '__proto__'
@@ -430,8 +445,6 @@ io.on('connection', (socket) => {
             saveAnalytics();
         }
 
-        if (data.version) countStat(stats.clientVersions, data.version);
-
         emitLiveStats();
     });
 
@@ -455,7 +468,7 @@ io.on('connection', (socket) => {
         emitLiveStats();
         io.to('admin').emit('live-update', {
             live: getLiveStats(),
-            persistent: stats
+            persistent: publicStats()
         });
     });
 
@@ -468,36 +481,8 @@ io.on('connection', (socket) => {
 
         io.to('admin').emit('live-update', {
             live: getLiveStats(),
-            persistent: stats
+            persistent: publicStats()
         });
-    });
-
-    on('track-download', (data) => {
-        const type = data.type || 'mod';
-        const key = data.name || data.id || 'unknown';
-        if (isUnsafeStatsKey(type) || isUnsafeStatsKey(key)) return;
-        const known = Object.prototype.hasOwnProperty.call(stats.downloads, type);
-        if (!known && Object.keys(stats.downloads).length >= 20) return;
-
-        const session = activeSessions.get(socket.id);
-        const username = data.username || (session ? session.username : 'Anonymous');
-
-        // Object.create(null) so this dictionary has no prototype at all — even if a bad
-        // key ever slipped past the check above, there'd be no Object.prototype reachable
-        // through it to pollute.
-        if (!known) stats.downloads[type] = Object.create(null);
-
-        if (key) {
-            countStat(stats.downloads[type], key);
-
-            saveAnalytics();
-
-            io.to('admin').emit('new-download', { ...data, username });
-            io.to('admin').emit('live-update', {
-                live: getLiveStats(),
-                persistent: stats
-            });
-        }
     });
 
     // The role is checked when the socket connects, including the second factor (adminGate.js).
@@ -508,7 +493,7 @@ io.on('connection', (socket) => {
             socket.join('admin');
             socket.emit('init-stats', {
                 live: getLiveStats(),
-                persistent: stats
+                persistent: publicStats()
             });
         } else {
             socket.emit('error', 'Unauthorized');
@@ -523,7 +508,7 @@ io.on('connection', (socket) => {
             // Only if no other socket of this machine is still connected.
             const stillConnected = [...activeSessions.values()].some((s) => String(s?.machineId || '').trim() === machineId);
             if (!stillConnected) {
-                recentlyDisconnected.set(machineId, { at: Date.now(), isPlaying: !!session.isPlaying, version: session.version, uuid: session.uuid || null });
+                recentlyDisconnected.set(machineId, { at: Date.now(), isPlaying: !!session.isPlaying, version: session.version, uuid: session.uuid || null, name: session.username || null });
                 setTimeout(emitLiveStats, RECONNECT_GRACE_MS + 1000).unref?.();
             }
         }
@@ -531,29 +516,27 @@ io.on('connection', (socket) => {
     });
 });
 
-function getLiveStats() {
-    const launchers = new Map(); // machine -> { uuid, isPlaying }
+// Everybody who is online: open launchers (one entry per machine) and players with the mod.
+function onlineNow() {
+    const launchers = new Map(); // machine -> { uuid, name, isPlaying, version, machineId }
     const versions = {};
     const playingInstances = {};
 
     activeSessions.forEach((session, socketId) => {
-        const machineKey = String(session?.machineId || '').trim() || `socket:${socketId}`;
+        if (!session.version || session.version === 'unknown') return;
+        const machineId = String(session.machineId || '').trim();
+        const key = machineId || `socket:${socketId}`;
+        const entry = launchers.get(key) || { uuid: null, name: null, isPlaying: false, machineId: machineId || null };
+        entry.uuid = session.uuid || entry.uuid;
+        entry.name = session.username || entry.name;
+        entry.version = session.version;
+        entry.isPlaying = entry.isPlaying || Boolean(session.isPlaying);
+        launchers.set(key, entry);
 
-        if (session.version && session.version !== 'unknown') {
-            const entry = launchers.get(machineKey) || { uuid: null, isPlaying: false };
-            entry.uuid = session.uuid || entry.uuid;
-            entry.isPlaying = entry.isPlaying || Boolean(session.isPlaying);
-            launchers.set(machineKey, entry);
-
-            if (session.isPlaying) {
-                if (session.instance) {
-                    playingInstances[session.instance] = (playingInstances[session.instance] || 0) + 1;
-                }
-            }
+        if (session.isPlaying && session.instance) {
+            playingInstances[session.instance] = (playingInstances[session.instance] || 0) + 1;
         }
-        if (session.version && session.version !== 'unknown') {
-            versions[session.version] = (versions[session.version] || 0) + 1;
-        }
+        versions[session.version] = (versions[session.version] || 0) + 1;
     });
 
     const now = Date.now();
@@ -561,14 +544,20 @@ function getLiveStats() {
     for (const [machineId, info] of recentlyDisconnected) {
         if (now - info.at > RECONNECT_GRACE_MS) { recentlyDisconnected.delete(machineId); continue; }
         if (launchers.has(machineId)) continue;
-        launchers.set(machineId, { uuid: info.uuid, isPlaying: info.isPlaying });
+        launchers.set(machineId, { uuid: info.uuid, name: info.name, isPlaying: info.isPlaying, version: info.version, machineId });
         reconnecting++;
     }
+    return { launchers: [...launchers.values()], clients: luxOnlineClients(), versions, playingInstances, reconnecting };
+}
+
+function getLiveStats() {
+    const { launchers, clients, versions, playingInstances, reconnecting } = onlineNow();
+    const now = Date.now();
     while (reconnectLog.length && now - reconnectLog[0] > 10 * 60 * 1000) reconnectLog.shift();
 
     return {
         // launchers plus players who use the Lux Client mod without the launcher, nobody twice
-        ...mergeOnline([...launchers.values()], luxOnlineClients()),
+        ...mergeOnline(launchers, clients),
         versions,
         playingInstances,
         connections: activeSessions.size,
@@ -596,7 +585,7 @@ setInterval(() => {
 function emitLiveStats() {
     io.to('admin').emit('live-update', {
         live: getLiveStats(),
-        persistent: stats
+        persistent: publicStats()
     });
 }
 
@@ -1205,22 +1194,6 @@ app.post('/api/extensions/:id/download', async (req, res) => {
             WHERE id IN (SELECT id FROM latest)
         `, [id]);
 
-        const type = ext[0].type || 'mod';
-        const name = ext[0].name || 'unknown';
-
-        if (!isUnsafeStatsKey(type) && !isUnsafeStatsKey(name)) {
-            if (!Object.prototype.hasOwnProperty.call(stats.downloads, type)) stats.downloads[type] = Object.create(null);
-            stats.downloads[type][name] = (stats.downloads[type][name] || 0) + 1;
-        }
-
-        saveAnalytics();
-
-        io.to('admin').emit('new-download', { type, name, username: 'Web Guest' });
-        io.to('admin').emit('live-update', {
-            live: getLiveStats(),
-            persistent: stats
-        });
-
         res.json({ success: true });
     } catch (err) {
         console.error('[API Error] Track download failed:', err);
@@ -1408,9 +1381,10 @@ async function endSessions(userId) {
     }
 }
 
+// On purpose without email address and picture: managing accounts does not need them.
 app.get('/api/admin/users', ensureAdmin, async (req, res) => {
     try {
-        const [rows] = await pool.query('SELECT id, username, email, avatar, role, last_login, banned, warn_count, created_at FROM users ORDER BY created_at DESC');
+        const [rows] = await pool.query('SELECT id, username, role, last_login, banned, warn_count, created_at FROM users ORDER BY created_at DESC');
         res.json(rows);
     } catch (err) {
         res.status(500).json({ error: 'Database error' });
@@ -1478,18 +1452,18 @@ app.post('/api/admin/users/:id/:action', ensureAdmin, async (req, res) => {
 app.post('/api/admin/reset-stats', adminAuth.adminOnly, async (req, res) => {
     await logAdminAction(req, 'stats.reset', 'site', 'analytics');
     stats = {
-        downloads: { mod: {}, resourcepack: {}, shader: {}, modpack: {} },
         launchesPerDay: {},
-        clientVersions: {},
         uniqueMachineCount: 0,
         uniqueMachines: {},
         software: { client: {}, server: {} },
-        gameVersions: { client: {}, server: {} }
+        gameVersions: { client: {}, server: {} },
+        usage: usageStats.empty()
     };
+    usageCache.value = null;
     saveAnalytics();
     io.to('admin').emit('init-stats', {
         live: getLiveStats(),
-        persistent: stats
+        persistent: publicStats()
     });
     res.json({ success: true });
 });
@@ -2008,7 +1982,7 @@ const saveNews = (data) => fs.writeFileSync(NEWS_FILE, JSON.stringify(data, null
 app.post('/api/analytics', adminAuth.adminOnly, (req, res) => {
     res.json({
         live: getLiveStats(),
-        persistent: stats
+        persistent: publicStats()
     });
 });
 

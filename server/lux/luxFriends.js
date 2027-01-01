@@ -338,7 +338,7 @@ function attachFriends(router, ctx) {
 
     /** uuid -> { kind, version, server, address, at } */
     const presence = new Map();
-    /** uuid -> { version, at }: players with the game open who are counted in the online number of the admin panel */
+    /** uuid -> { name, version, mod, since, at }: players with the game open who are counted in the online number of the admin panel */
     const counted = new Map();
     /** uuid -> usage statistics switched on in the launcher? (cache of lux_friend_settings.launcher_stats) */
     const launcherStats = new Map();
@@ -470,8 +470,9 @@ function attachFriends(router, ctx) {
      * Counts a player for the online number. Only mods that have the switch ("stats" in the
      * heartbeat) are counted, and only while it is on here and in the launcher.
      */
-    async function countOnline(uuid, stats, version) {
-        if (stats === true && await launcherStatsOn(uuid)) counted.set(uuid, { version, at: now() });
+    async function countOnline(player, stats, version, mod) {
+        const { uuid, name } = player;
+        if (stats === true && await launcherStatsOn(uuid)) counted.set(uuid, { name, version, mod, since: Number(player.created_at) || null, at: now() });
         else counted.delete(uuid);
     }
 
@@ -882,14 +883,14 @@ function attachFriends(router, ctx) {
     /**
      * Heartbeat (every few seconds while the game runs): what the player is doing right now.
      * Body: { kind: 'menu'|'single'|'server', version, server (public name or null), address, since (last message id seen),
-     *         stats (count me in the online statistics) }
+     *         stats (count me in the online statistics), mod (version of Lux Client, newer mods only) }
      * Answer: new incoming messages since `since`, open request count, unread total.
      */
     router.post('/friends/poll', pollLimiter, wrap(async (req, res) => {
         const p = await requireMod(req);
         const b = req.body || {};
         const str = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
-        await countOnline(p.uuid, b.stats, str(b.version, 20));
+        await countOnline(p, b.stats, str(b.version, 20), str(b.mod, 20));
         const ban = await banOf(p.uuid);
         if (ban) return res.json({ banned: true, reason: ban.reason, messages: [], requests: 0, unread: 0 });
         const kind = ['menu', 'single', 'server'].includes(b.kind) ? b.kind : 'menu';
@@ -1739,7 +1740,7 @@ function attachFriends(router, ctx) {
         /** Players with the game open right now (for the online number in the admin panel). */
         onlineClients() {
             const t = now() - ONLINE_MS;
-            return [...counted].filter(([, v]) => v.at >= t).map(([uuid, v]) => ({ uuid, version: v.version }));
+            return [...counted].filter(([, v]) => v.at >= t).map(([uuid, v]) => ({ uuid, name: v.name, version: v.version, mod: v.mod, since: v.since }));
         },
         cleanImages,
         cleanVoice,

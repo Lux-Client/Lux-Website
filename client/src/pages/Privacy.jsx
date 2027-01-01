@@ -21,7 +21,7 @@ This information is not merged with other datasets and is processed on the basis
 
 ## 4. Analysis Tools
 
-We use anonymized statistics to understand how the Lux Launcher and the Lux Client mod are used and to improve reliability. No personal usage profiles are created.
+We use statistics to understand how the Lux Launcher and the Lux Client mod are used and to improve reliability. No personal usage profiles are created. To count people once instead of several times, we store a salted hash of your Minecraft name or of a random launcher ID together with the first and last day of use and the versions you used last, and delete it after 180 days without use.
 
 You can review the tracking scope on the **Opt-Out** page.
 

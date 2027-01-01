@@ -115,7 +115,7 @@ router.get('/users', ensureAdmin, async (req, res) => {
         params.push(limit);
 
         const [rows] = await pool.query(
-            `SELECT u.id, u.username, u.email,
+            `SELECT u.id, u.username,
                     s.used_bytes, s.quota_bytes, s.max_instances,
                     u.cloud_banned, u.cloud_ban_reason
                FROM user_cloud_settings s
@@ -145,7 +145,6 @@ router.get('/users', ensureAdmin, async (req, res) => {
             users: rows.map((row) => ({
                 id: Number(row.id),
                 username: row.username,
-                email: row.email,
                 usedBytes: Number(row.used_bytes || 0),
                 quotaBytes: Number(row.quota_bytes || 0),
                 maxInstances: Number(row.max_instances || 0),

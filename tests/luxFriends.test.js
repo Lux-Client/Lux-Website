@@ -134,7 +134,7 @@ async function main() {
         await poll({});
         assert.strictEqual(has(DAVE), false, 'older mods without the switch are not counted');
         await poll({ stats: true });
-        assert.deepStrictEqual(friendsApi.onlineClients().filter((c) => c.uuid === DAVE), [{ uuid: DAVE, version: '1.21.11' }]);
+        assert.deepStrictEqual(friendsApi.onlineClients().filter((c) => c.uuid === DAVE), [{ uuid: DAVE, name: 'Dave', version: '1.21.11', mod: null, since: friendsApi.onlineClients().find((c) => c.uuid === DAVE).since }]);
         await poll({ stats: false });
         assert.strictEqual(has(DAVE), false);
         await poll({ stats: true });

@@ -21,6 +21,7 @@ const crypto = require('crypto');
 const { rateLimit } = require('express-rate-limit');
 const pool = require('../database/database');
 const shop = require('./luxShop');
+const { visitorIp } = require('../middleware/clientIp');
 
 const CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,31}$/;
 /** Random codes: no 0/O/1/I so they can be read out loud and typed from a picture. */
@@ -285,7 +286,7 @@ function attachRedeem(router, ctx) {
 
     router.post('/redeem', limiter, wrap(async (req, res) => {
         const p = await requireMod(req);
-        res.json(await redeem(p, req.body && req.body.code, 'mod', req.ip));
+        res.json(await redeem(p, req.body && req.body.code, 'mod', visitorIp(req)));
     }));
 
     // Website: for one of the Minecraft accounts linked to the signed-in website account.
@@ -296,7 +297,7 @@ function attachRedeem(router, ctx) {
         if (rows.length === 0) throw new HttpError(400, 'Link your Minecraft account first (in the game: Lux menu -> Connect your Lux account).');
         const p = uuid ? rows.find((r) => r.uuid === uuid) : rows[0];
         if (!p) throw new HttpError(403, 'That Minecraft account is not linked to your Lux account.');
-        const out = await redeem(p, req.body && req.body.code, 'web', req.ip);
+        const out = await redeem(p, req.body && req.body.code, 'web', visitorIp(req));
         res.json({ ...out, player: { uuid: p.uuid, name: p.name }, owned: undefined });
     }));
 

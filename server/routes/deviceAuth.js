@@ -134,6 +134,10 @@ router.post('/auth/device/approve', approveLimiter, ensureSameOrigin, ensureAuth
     if (!STATE_RE.test(String(state || ''))) {
         return res.status(400).json({ error: 'invalid_request', message: 'Invalid state' });
     }
+    if (req.user.admin_locked) {
+        // A connected launcher of an admin account can change live modpack codes.
+        return res.status(403).json({ error: 'admin_confirm', message: 'This is an admin account. Open the admin panel and confirm your second factor first, then try again.' });
+    }
     if (req.user.banned) {
         return res.status(403).json({ error: 'forbidden', message: 'Account is banned' });
     }

@@ -32,7 +32,7 @@ function AttentionRow({ icon: Icon, label, hint, count, color, onOpen }) {
 export default function OverviewView({
   isSessionAdmin, canTools, liveStats, activity, todaysLaunches, totalDownloads,
   uniqueMachines, counts, socketStatus, maintenanceMode, onToggleMaintenance,
-  passwordVerified, role, onNavigate,
+  role, onNavigate,
 }) {
   const queue = [
     { id: 'extensions', icon: ShieldCheck, label: 'Extension submissions', hint: 'New marketplace uploads awaiting review', count: counts.extensions, color: '#e27602', tab: 'moderation' },
@@ -138,7 +138,7 @@ export default function OverviewView({
         >
           <div className="grid gap-3 sm:grid-cols-2">
             {[
-              { icon: Lock,      label: 'Master password', value: passwordVerified ? 'Unlocked' : 'Not used', tone: passwordVerified ? 'success' : 'neutral' },
+              { icon: Lock,      label: 'Second factor',   value: 'Confirmed',                                    tone: 'success' },
               { icon: UsersIcon, label: 'Session role',    value: role || 'guest',                            tone: role === 'admin' ? 'primary' : 'neutral' },
               { icon: Wifi,      label: 'Realtime feed',   value: socketStatus,                               tone: socketStatus === 'connected' ? 'success' : socketStatus === 'error' ? 'danger' : 'warning' },
               { icon: Wrench,    label: 'Maintenance',     value: maintenanceMode ? 'Enabled' : 'Disabled',   tone: maintenanceMode ? 'warning' : 'success' },

@@ -13,7 +13,7 @@ const URL_ERRORS = {
   google: 'Google sign-in was cancelled or failed. Please try again.',
 }
 
-async function passkeyLogin(returnTo) {
+export async function passkeyLogin(returnTo) {
   const options = await postJSON('/api/auth/passkey/options', { returnTo })
   if (!options.ok) return { ok: false, error: options.data.error || 'Passkeys are not available right now.' }
   let response

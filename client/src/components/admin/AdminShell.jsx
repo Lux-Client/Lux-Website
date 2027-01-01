@@ -41,7 +41,7 @@ function NavButton({ item, active, onSelect }) {
   )
 }
 
-function SidebarBody({ groups, active, onSelect, role, passwordVerified, onForgetPassword, logoutUrl }) {
+function SidebarBody({ groups, active, onSelect, role, onLock, logoutUrl }) {
   return (
     <>
       <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-white/[0.06] px-5">
@@ -72,7 +72,7 @@ function SidebarBody({ groups, active, onSelect, role, passwordVerified, onForge
           </span>
           <div className="min-w-0 leading-tight">
             <p className="truncate text-xs font-bold capitalize text-white">{role || 'guest'}</p>
-            <p className="text-[10px] text-white/30">{passwordVerified ? 'Master password' : 'Session only'}</p>
+            <p className="text-[10px] text-white/30">Second factor confirmed</p>
           </div>
         </div>
 
@@ -82,13 +82,13 @@ function SidebarBody({ groups, active, onSelect, role, passwordVerified, onForge
         >
           <ArrowUpRight className="h-3.5 w-3.5" /> Back to website
         </Link>
-        {passwordVerified && (
+        {onLock && (
           <button
             type="button"
-            onClick={onForgetPassword}
+            onClick={onLock}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-white/35 transition-colors hover:bg-white/[0.04] hover:text-white"
           >
-            <Lock className="h-3.5 w-3.5" /> Lock session
+            <Lock className="h-3.5 w-3.5" /> Lock panel
           </button>
         )}
         {logoutUrl && (
@@ -106,8 +106,8 @@ function SidebarBody({ groups, active, onSelect, role, passwordVerified, onForge
 
 export default function AdminShell({
   groups, active, onSelect, title, description, actions, children,
-  socketStatus = 'offline', maintenanceMode = false, role, passwordVerified,
-  onForgetPassword, logoutUrl,
+  socketStatus = 'offline', maintenanceMode = false, role,
+  onLock, logoutUrl,
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
@@ -124,7 +124,7 @@ export default function AdminShell({
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-white/[0.06] bg-[#0a0a0a] lg:flex">
         <SidebarBody
           groups={groups} active={active} onSelect={select} role={role}
-          passwordVerified={passwordVerified} onForgetPassword={onForgetPassword} logoutUrl={logoutUrl}
+          onLock={onLock} logoutUrl={logoutUrl}
         />
       </aside>
 
@@ -151,7 +151,7 @@ export default function AdminShell({
               </button>
               <SidebarBody
                 groups={groups} active={active} onSelect={select} role={role}
-                passwordVerified={passwordVerified} onForgetPassword={onForgetPassword} logoutUrl={logoutUrl}
+                onLock={onLock} logoutUrl={logoutUrl}
               />
             </motion.aside>
           </>

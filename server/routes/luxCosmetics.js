@@ -1546,9 +1546,13 @@ function createLuxRouter(options = {}) {
     async function addCredits(uuid, delta, reason, admin) {
         const p = await playerRow(uuid);
         if (!p) throw new HttpError(404, 'Not found.');
-        const balance = Math.max(0, Number(p.credits || 0) + delta);
-        await pool.query('UPDATE lux_players SET credits = ? WHERE uuid = ?', [balance, uuid]);
-        await logCredits(uuid, balance - Number(p.credits || 0), balance, reason || (delta > 0 ? 'Giveaway' : 'Removed by an admin'), admin.username);
+        // One step in the database, so a purchase at the same moment is not overwritten.
+        const [upd] = await pool.query(
+            'UPDATE lux_players SET credits = CASE WHEN credits + ? < 0 THEN 0 ELSE credits + ? END WHERE uuid = ? RETURNING credits',
+            [delta, delta, uuid]
+        );
+        const balance = Number(upd.rows[0].credits);
+        await logCredits(uuid, delta < 0 ? Math.max(delta, -Number(p.credits || 0)) : delta, balance, reason || (delta > 0 ? 'Giveaway' : 'Removed by an admin'), admin.username);
         await audit(admin, delta >= 0 ? 'lux_credits.add' : 'lux_credits.remove', 'lux_player', p.name, `${delta} (${reason || '-'})`);
         return balance;
     }

@@ -887,7 +887,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
         }
     });
 
-    app.get('/api/codes/list', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword, (req, res) => {
+    app.get('/api/codes/list', adminAuth.adminOnly, (req, res) => {
         try {
             if (!fs.existsSync(CODES_DIR)) {
                 return res.json({ success: true, codes: [] });
@@ -976,7 +976,18 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
     // ---- Admin: Virenpruefung (Warteschlange, ClamAV, Wartung) ----
 
     const adminName = (req) => (req.user && (req.user.username || req.user.email)) || 'admin';
-    const scanAdmin = [adminAuth.adminAuthLimiter, adminAuth.adminOrPassword];
+    async function logAdmin(req, action, target, details = null) {
+        if (!pool) return;
+        try {
+            await pool.query(
+                'INSERT INTO admin_audit_log (admin_user_id, admin_label, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?, ?)',
+                [req.user.id, req.user.username, action, 'code', String(target).slice(0, 50), details]
+            );
+        } catch (err) {
+            console.error('[CodesSystem] Audit log failed:', err.message);
+        }
+    }
+    const scanAdmin = [adminAuth.adminOnly];
     const scanRoute = (handler) => async (req, res) => {
         try {
             if (!pool) return res.status(503).json({ success: false, error: 'No database' });
@@ -1030,6 +1041,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
             return res.status(400).json({ success: false, error: 'Send status clean or infected' });
         }
         const ok = await scanQueue.setVerdict(hash, status, adminName(req));
+        if (ok) await logAdmin(req, `scan.verdict.${status}`, hash.slice(0, 16), hash);
         if (!ok) return res.status(404).json({ success: false, error: 'File not found' });
         res.json({ success: true });
     }));
@@ -1048,7 +1060,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
     }));
 
     // Admin: in einen Code hineinschauen -- Mods, Packs, Shader und eigene Dateien samt Virenpruefung.
-    app.get('/api/codes/:code/details', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword, async (req, res) => {
+    app.get('/api/codes/:code/details', adminAuth.adminOnly, async (req, res) => {
         try {
             const { code } = req.params;
             if (!isValidCode(code) || !fs.existsSync(codeFilePath(code))) {
@@ -1101,7 +1113,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
         }
     });
 
-    app.delete('/api/codes/:code', adminAuth.adminAuthLimiter, adminAuth.adminOrPassword, (req, res) => {
+    app.delete('/api/codes/:code', adminAuth.adminOnly, (req, res) => {
         try {
             const { code } = req.params;
             if (!isValidCode(code)) {
@@ -1115,6 +1127,7 @@ module.exports = function (app, ADMIN_PASSWORD, pool) {
                     pool.query('DELETE FROM modpack_codes WHERE code = ?', [code]).catch(e => console.error(e));
                     codeFiles.releaseCode(code, pool).catch(e => console.error(e));
                 }
+                logAdmin(req, 'code.delete', code);
                 res.json({ success: true });
             } else {
                 res.status(404).json({ success: false, error: 'Code not found' });
